@@ -389,7 +389,10 @@ def who_named(f: Facts) -> dict:
         if e["n_news_outlets"] < MIN_EVENT_OUTLETS:
             continue
         for o, c in f.cov[eid].items():
-            if o not in slug and c.get("names") is not None and f.outlets[o].lang in NAMED_LANGS:
+            # one headline per outlet per story: an outlet that ran several articles on a story would
+            # collect more names just by having more headlines, and inflate everyone else's baseline
+            if (o not in slug and c.get("names") is not None and f.outlets[o].lang in NAMED_LANGS
+                    and c.get("n_articles") == 1):
                 by_event[eid].append((o, set(c["names"])))
     by_event = {k: v for k, v in by_event.items() if len(v) >= 2}
     count = Counter(q for v in by_event.values() for _, ns in v for q in ns)

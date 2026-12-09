@@ -214,6 +214,7 @@ BODY_WORDS = ("मंत्रालय", "विभाग", "कार्या
 
 
 def _mkey(name: str) -> str:
+    name = name.replace("‌", "").replace("‍", "")  # zero-width joiners vary between releases
     return "".join(name.replace("एवं", "और").replace("तथा", "और").split()).strip("।:-.")
 
 

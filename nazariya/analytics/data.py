@@ -89,8 +89,10 @@ def load(engine: Engine, days: float = 28, now: datetime | None = None) -> Facts
         e["seen_at"], e["published_at"] = as_utc(e["seen_at"]), as_utc(e["published_at"])
     with engine.connect() as conn:
         rels = [dict(r) for r in conn.execute(select(releases).where(releases.c.published_at >= since)).mappings()]
+    from ..facts import ministry_name
     for r in rels:
         r["published_at"] = as_utc(r["published_at"])
+        r["ministry"] = ministry_name(r.get("ministry_raw")) or r.get("ministry")  # names fixed since storage
     with engine.connect() as conn:
         chk = [dict(r) for r in conn.execute(select(removals).where(removals.c.last_checked_at >= since)).mappings()]
     for r in chk:
