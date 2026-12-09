@@ -14,7 +14,7 @@ from datetime import datetime, timezone
 
 from ..config import ROOT
 from ..db import get_engine
-from . import attention, forecast, outlets, pages, selection
+from . import attention, forecast, outlets, pages, people, selection
 from .data import load
 
 OUT = ROOT / "site" / "data" / "analysis.json"
@@ -38,6 +38,7 @@ MODELS = {
     "named": outlets.who_named,
     "bridges": outlets.language_bridges,
     "agenda": outlets.agenda,
+    "people": people.in_the_news,
 }
 
 
@@ -112,6 +113,7 @@ def run(days: float = WINDOW_DAYS) -> dict:
         "positions": lambda: pages.record_positions(engine, f, result),
         "dossiers": lambda: pages.dossiers(engine, f, result),
         "editions": lambda: pages.editions_step(engine, result, f.now),
+        "entities": lambda: pages.entity_files(f, result),
     }
     for name, step in steps.items():
         t = time.monotonic()

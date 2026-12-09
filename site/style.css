@@ -436,3 +436,17 @@ table.agenda td { min-width: 40px; }
 .colophon.compact p { margin: 0 0 10px; font-size: 13px; color: var(--soft); max-width: 110ch; }
 .colophon.compact p a { text-decoration: none; border-bottom: 2px solid var(--yellow); }
 .colophon.compact .bottom { border-top: 0; padding-top: 0; }
+
+/* ================= who's in the news + entity files ================= */
+.s-people { grid-column: 1 / 13; padding-left: 0; padding-right: 0; }
+.peoplegrid { display: grid; grid-template-columns: 1fr 1fr 1.3fr; gap: 28px; }
+.mover { display: flex; justify-content: space-between; gap: 10px; padding: 6px 0; border-bottom: 1px dashed var(--hair); font-size: 14px; }
+.mover a { text-decoration: none; font-weight: 600; } .mover a:hover { text-decoration: underline; }
+.mv { font-family: var(--display); font-weight: 800; white-space: nowrap; }
+.mv.up { color: var(--green); } .mv.down { color: var(--pink); }
+.chips { display: flex; flex-wrap: wrap; gap: 6px; }
+.chip { font-size: 13px; text-decoration: none; border: 1.5px solid var(--ink); padding: 3px 9px; background: #fffbe9; }
+.chip small { color: var(--mute); margin-left: 3px; }
+a.chip:hover { background: var(--yellow); }
+.hi-name { font-family: var(--deva); font-weight: 400; font-size: .55em; color: var(--blue); margin-left: 10px; }
+@media (max-width: 980px) { .peoplegrid { grid-template-columns: 1fr; } }

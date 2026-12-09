@@ -28,7 +28,7 @@ from sqlalchemy.engine import Engine
 
 from ..config import ROOT
 from ..db import as_utc, editions, outlet_positions, upsert
-from . import selection
+from . import people, selection
 from .data import Facts, load_owners, load_states
 
 DATA = ROOT / "site" / "data"
@@ -241,6 +241,21 @@ def dossiers(engine: Engine, f: Facts, result: dict) -> dict:
                                  "x": pts[o]["x"] if o in pts else None, "y": pts[o]["y"] if o in pts else None}
                                 for o, m in sorted(f.outlets.items(), key=lambda kv: kv[1].name)])
     return {"dossiers": n}
+
+
+# ---------------------------------------------------------------- people and places files
+
+def entity_files(f: Facts, result: dict) -> dict:
+    out = _fresh_dir(DATA / "entities")
+    pr = result.get("people", {})
+    if not pr.get("ready"):
+        _write(out / "index.json", [])
+        return {"entities": 0}
+    names = people.event_names(f)
+    for e in pr["top"]:
+        _write(out / f"{e['qid']}.json", people.entity_file(f, e["qid"], names))
+    _write(out / "index.json", pr["top"])
+    return {"entities": len(pr["top"])}
 
 
 # ---------------------------------------------------------------- weekly editions

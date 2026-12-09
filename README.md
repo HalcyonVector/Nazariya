@@ -108,6 +108,11 @@ Real problems found while building it, and what changed:
 - **Ownership as cited data:** each outlet's owner is taken from its English Wikipedia infobox and stored with the article as its source.
 - **Do sister outlets cover the same stories?** Coverage overlap (Jaccard index) of each pair of outlets with a shared owner, against different-owner pairs in the same language combination, with a permutation test that shuffles owners within each language. The outlet map can draw lines between sister outlets.
 
+### Who's in the News
+
+- **Rising and fading:** people, parties and states ranked by the change in their share of this week's stories against last week's (stories three or more newsrooms covered), so a quiet week does not make everyone look as if they faded.
+- **People and places files:** one page for each of the 80 most-covered names: stories per day over four weeks, the outlets that give it the largest and smallest share of their coverage, who it is named alongside, and its biggest stories. People and parties count when a headline names them; states when an article names them anywhere.
+
 ### Story Files, Outlet Files and Weekly Editions
 
 - **Story files:** one page per event three or more outlets covered: a timeline of who published when, every outlet's headline linked to its article, agency copy and headline edits marked, and the outlets the model expected that stayed silent.
@@ -280,7 +285,7 @@ Home PC, every 4 hours (5 outlets that block datacenter IPs)
 pytest -q
 ```
 
-**Unit and integration tests (55):** fact condensation on a seeded event (first report, dateline-only Delhi mentions dropped, English-Hindi drift, agency copy, cross-outlet copies), the home-inbox round trip, schema migration, death-toll parsing in English and Hindi, headline-edit detection (slug titles and cosmetic changes ignored), ministry names, Kaplan-Meier and log-rank, correspondence analysis, Procrustes alignment of weekly positions, weekly editions freezing once per Monday, the ownership permutation test and the breakout forecast on planted data, the state rule in clustering, headline edits that differ only in punctuation or come from another feed, removal detection (blocks are never removals), regional state names with case endings, Marathi language detection, agency bylines from metadata, retention and the clustering primitives.
+**Unit and integration tests (60):** fact condensation on a seeded event (first report, dateline-only Delhi mentions dropped, English-Hindi drift, agency copy, cross-outlet copies), the home-inbox round trip, schema migration, death-toll parsing in English and Hindi, headline-edit detection (slug titles and cosmetic changes ignored), ministry names, Kaplan-Meier and log-rank, correspondence analysis, Procrustes alignment of weekly positions, weekly editions freezing once per Monday, the ownership permutation test and the breakout forecast on planted data, the state rule in clustering, headline edits that differ only in punctuation or come from another feed, removal detection (blocks are never removals), regional state names with case endings, Marathi language detection, agency bylines from metadata, retention and the clustering primitives.
 
 **Evaluations (provisional: scored against LLM silver labels, a few human):**
 

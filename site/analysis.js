@@ -12,7 +12,7 @@ const SOURCE = ISSUE && /^\d{4}-W\d{2}$/.test(ISSUE) ? `data/editions/${ISSUE}.j
 getJSON(SOURCE).then((data) => {
   A = data;
   Object.entries(A.outlets).forEach(([id, o]) => (NAME[id] = o.name));
-  for (const f of [header, under, outletMap, leadLag, selection, attention, halfLife, wire, copying, edits, translation, releases, clock, ownership, breakout, removed, named, bridges, agenda, allStories, issues]) {
+  for (const f of [header, under, outletMap, leadLag, selection, attention, halfLife, wire, copying, edits, translation, releases, clock, ownership, breakout, removed, named, bridges, agenda, peopleNews, allStories, issues]) {
     try { f(); } catch (e) { console.error(f.name, e); }
   }
 }).catch((e) => {
@@ -492,4 +492,24 @@ function agenda() {
     }).join("") + "</tr>";
   }
   el.innerHTML = h + `</table><p class="small muted">Outlined: the 95% interval excludes 1x. Frames are predicted per article by a classifier trained on LLM labels (provisional).</p>`;
+}
+
+// ---------------------------------------------------------------- who's in the news
+function peopleNews() {
+  const P = A.people, el = $("rising");
+  if (!P || !P.ready) { pending(el, P); $("fading").innerHTML = ""; return; }
+  const ent = (q) => `entity.html?id=${encodeURIComponent(q)}`;
+  const files = new Set(P.top.map((t) => t.qid));
+  const row = (m, up) => `<div class="mover">${files.has(m.qid) ? `<a href="${ent(m.qid)}">${esc(m.name)}</a>` : `<span>${esc(m.name)}</span>`}
+      <span class="mv ${up ? "up" : "down"}" title="${m.last_week} stories last week, ${m.this_week} this week">${up ? "&#9650;" : "&#9660;"} ${pct(m.share_last, 1)} &rarr; ${pct(m.share_this, 1)}</span></div>`;
+  if (P.rising[0]) hed("hed-people", `<em>${esc(P.rising[0].name)}</em> rose this week; ${esc((P.fading[0] || {}).name || "")} faded`);
+  el.innerHTML = P.rising.slice(0, 8).map((m) => row(m, true)).join("") || `<p class="small muted">Nobody rose clearly.</p>`;
+  $("fading").innerHTML = P.fading.slice(0, 8).map((m) => row(m, false)).join("") || `<p class="small muted">Nobody faded clearly.</p>`;
+  const draw = (q) => {
+    const ql = q.trim().toLowerCase();
+    const hits = P.top.filter((t) => !ql || t.name.toLowerCase().includes(ql)).slice(0, ql ? 30 : 18);
+    $("plist").innerHTML = hits.map((t) => `<a class="chip" href="${ent(t.qid)}">${esc(t.name)} <small>${t.stories}</small></a>`).join("") || `<p class="small muted">No file for "${esc(q)}".</p>`;
+  };
+  $("psearch").oninput = (e) => draw(e.target.value);
+  draw("");
 }

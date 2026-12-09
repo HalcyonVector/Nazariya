@@ -35,6 +35,7 @@ class Facts:
     releases: list[dict] = field(default_factory=list)
     rechecks: list[dict] = field(default_factory=list)
     entity_names: dict[str, str] = field(default_factory=dict)
+    entity_meta: dict[str, dict] = field(default_factory=dict)
 
     @property
     def days(self) -> float:
@@ -103,5 +104,8 @@ def load(engine: Engine, days: float = 28, now: datetime | None = None) -> Facts
     for e in evs.values():
         e["n_news_outlets"] = len(cov[e["event_id"]])
     with engine.connect() as conn:
-        names = {r.qid: r.label_en for r in conn.execute(select(entities.c.qid, entities.c.label_en))}
-    return Facts(now, since, outs, evs, cov, cps, eds, rels, chk, names)
+        ent_rows = conn.execute(select(entities.c.qid, entities.c.label_en, entities.c.label_hi, entities.c.type,
+                                       entities.c.description)).all()
+    names = {r.qid: r.label_en for r in ent_rows}
+    meta = {r.qid: {"name": r.label_en, "name_hi": r.label_hi, "type": r.type, "description": r.description} for r in ent_rows}
+    return Facts(now, since, outs, evs, cov, cps, eds, rels, chk, names, meta)

@@ -277,3 +277,24 @@ def test_labelling_session_scores(tmp_path, monkeypatch):
     assert "4 of 4 questions answered (1 marked can't tell)" in out
     assert "| 0.500 (95% CI" in out        # clustering precision: 1 of 2
     assert "n = 0" in out or "n/a" in out  # look-alikes: only an unsure answer
+
+
+def test_in_the_news_uses_shares_not_counts():
+    from nazariya.analytics import people
+    from nazariya.analytics.data import Facts, Outlet
+    outs = {f"o{i}": Outlet(f"o{i}", f"O{i}", "en", "national", "English national") for i in range(4)}
+    now = NOW + timedelta(days=20)
+    events, cov = {}, {}
+    eid = 0
+    def add(days_ago, names):
+        nonlocal eid
+        eid += 1
+        events[eid] = {"event_id": eid, "first_seen": now - timedelta(days=days_ago), "n_news_outlets": 3, "states": []}
+        cov[eid] = {o: {"names": names} for o in ("o0", "o1", "o2")}
+    for i in range(120):  # last week: busy, X in 20 of 120 stories
+        add(10, ["QX"] if i < 20 else ["QZ"])
+    for i in range(60):   # this week: quiet, X in 20 of 60 stories (same count, double the share)
+        add(2, ["QX"] if i < 20 else ["QZ"])
+    meta = {q: {"name": q, "type": "person", "name_hi": None, "description": None} for q in ("QX", "QZ")}
+    res = people.in_the_news(Facts(now, NOW, outs, events, cov, entity_meta=meta, entity_names={}))
+    assert res["ready"] and res["rising"][0]["qid"] == "QX"   # same count, but a larger share of a quieter week
