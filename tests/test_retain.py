@@ -124,3 +124,21 @@ def test_active_seconds_estimate():
     # statements 1 min apart for 10 min, then a long gap, then a final statement: tail counted per burst end
     stamps = [0, 60, 120, 1000, 1060]
     assert db.estimated_active_seconds(stamps) == 60 + 60 + 300 + 60 + db.SUSPEND_AFTER_S
+
+
+
+def test_fact_retention_keeps_window_and_multi_outlet_history(tmp_path):
+    from nazariya.db import coverage, event_facts
+    engine = get_engine(f"sqlite:///{tmp_path / 't.db'}")
+    rows = [  # event_id, age in days, outlets
+        (1, 10, 1), (2, 40, 1), (3, 40, 3), (4, 130, 3), (5, 130, 1)]
+    with engine.begin() as conn:
+        for eid, age, n in rows:
+            conn.execute(insert(event_facts).values(event_id=eid, first_seen=days(age), last_seen=days(age), n_articles=n,
+                                                    n_outlets=n, updated_at=NOW))
+            conn.execute(insert(coverage).values(event_id=eid, outlet_id="a", first_at=days(age), n_articles=1, n_wire=0))
+    out = retain.run(now=NOW, engine=engine)
+    assert out["event_facts"] == 3 and out["coverage"] == 3
+    with engine.connect() as conn:
+        assert sorted(conn.execute(select(event_facts.c.event_id)).scalars().all()) == [1, 3]
+        assert sorted(conn.execute(select(coverage.c.event_id)).scalars().all()) == [1, 3]

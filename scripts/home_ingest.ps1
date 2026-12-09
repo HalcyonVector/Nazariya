@@ -39,5 +39,19 @@ cmd /c "$py -m nazariya.inbox export data\home_inbox.jsonl.gz --days 3 >> `"$log
 cmd /c "`"$bash`" scripts/state.sh push data/home_inbox.jsonl.gz home_inbox.jsonl.gz.enc >> `"$log`" 2>&1"
 Write-Log "inbox pushed (exit $LASTEXITCODE)"
 cmd /c "$py -m nazariya.retain >> `"$log`" 2>&1"
+
+# Second watchdog: GitHub sometimes drops scheduled runs (and the hourly watchdog's own checks), so
+# while this PC is on it also starts the cloud pipeline when none has started for 4.5 hours.
+try {
+    $runs = gh run list --repo HalcyonVector/Nazariya --workflow ingest.yml --limit 3 --json createdAt,status | ConvertFrom-Json
+    $busy = @($runs | Where-Object { $_.status -in @("in_progress", "queued", "waiting") }).Count
+    $age = ((Get-Date).ToUniversalTime() - ([datetime]$runs[0].createdAt).ToUniversalTime()).TotalMinutes
+    if ($busy -eq 0 -and $age -gt 270) {
+        gh workflow run ingest.yml --repo HalcyonVector/Nazariya | Out-Null
+        Write-Log ("cloud pipeline overdue ({0:N0} min); started it" -f $age)
+    }
+} catch {
+    Write-Log "watchdog check failed: $($_.Exception.Message)"
+}
 Write-Log "end"
 exit $code

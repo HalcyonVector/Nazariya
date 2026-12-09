@@ -31,8 +31,8 @@ from sqlalchemy import delete, func, select
 from sqlalchemy.engine import Engine
 
 from .db import (
-    PINNED_UNTIL, article_events, article_frames, article_text, article_vectors, articles, events, fetch_runs,
-    get_engine, runs,
+    PINNED_UNTIL, article_events, article_frames, article_text, article_vectors, articles, copies, coverage,
+    event_facts, events, fetch_runs, get_engine, removals, runs,
 )
 
 RETAIN_DAYS = 8
@@ -40,6 +40,12 @@ TEXT_DAYS = 3
 FETCH_RUN_DAYS = 14
 VECTOR_MIN_AGE_H = 6
 RUN_DAYS = 60
+# The fact tables the models read. Every model uses a 28-day window; multi-outlet events are kept for
+# FACT_DAYS so longer trends stay possible, single-outlet events (read only by the selection model, as a
+# sample) for SINGLE_DAYS. Weekly outlet positions and editions are kept for good. Measured 2026-12-09:
+# event_facts + coverage grew ~18 MB a week unpruned, which would pass 1 GB in a year.
+FACT_DAYS = 120
+SINGLE_DAYS = 35
 BATCH = 4000
 
 
@@ -84,6 +90,20 @@ def run(dry_run: bool = False, now: datetime | None = None, engine: Engine | Non
         & article_vectors.c.article_id.not_in(open_reps), dry_run)
     out["events"] = _delete_in_batches(
         engine, events, events.c.id, events.c.last_seen < now - timedelta(days=RETAIN_DAYS), dry_run)
+    out["event_facts"] = _delete_in_batches(
+        engine, event_facts, event_facts.c.event_id,
+        (event_facts.c.first_seen < now - timedelta(days=FACT_DAYS))
+        | ((event_facts.c.n_outlets <= 1) & (event_facts.c.first_seen < now - timedelta(days=SINGLE_DAYS))), dry_run)
+    # coverage rows are written with their event's facts; drop the ones whose facts are gone
+    if not dry_run:
+        with engine.begin() as conn:
+            out["coverage"] = conn.execute(delete(coverage).where(
+                coverage.c.event_id.not_in(select(event_facts.c.event_id)))).rowcount
+    out["copies"] = _delete_in_batches(
+        engine, copies, copies.c.article_id, copies.c.published_at < now - timedelta(days=FACT_DAYS), dry_run)
+    out["rechecks"] = _delete_in_batches(
+        engine, removals, removals.c.article_id,
+        removals.c.confirmed_at.is_(None) & (removals.c.last_checked_at < now - timedelta(days=FACT_DAYS)), dry_run)
     out["fetch_runs"] = _delete_in_batches(
         engine, fetch_runs, fetch_runs.c.id, fetch_runs.c.fetched_at < now - timedelta(days=FETCH_RUN_DAYS), dry_run)
     out["runs"] = _delete_in_batches(
