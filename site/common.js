@@ -42,34 +42,8 @@ function diffWords(a, b) {
   return out.join(" ");
 }
 
-const FOOTER = `<footer class="colophon">
-  <div class="fcols">
-    <div>
-      <h5>About</h5>
-      <p>Nazariya models how India's news outlets cover the same events. It measures coverage patterns, not truth or intent, and every estimate carries uncertainty. <a href="https://github.com/HalcyonVector/Nazariya" target="_blank" rel="noopener">Source code</a></p>
-    </div>
-    <div>
-      <h5>Data</h5>
-      <ul>
-        <li>Outlet RSS feeds and news sitemaps: headlines, times, links (<a href="health.html" target="_blank" rel="noopener">list and status</a>)</li>
-        <li><a href="https://pib.gov.in" target="_blank" rel="noopener">PIB</a>: government press releases</li>
-        <li><a href="https://www.wikidata.org" target="_blank" rel="noopener">Wikidata</a>: people, parties and states named in articles</li>
-        <li><a href="https://censusindia.gov.in" target="_blank" rel="noopener">Census of India 2011</a>: state populations</li>
-        <li><a href="https://en.wikipedia.org" target="_blank" rel="noopener">Wikipedia</a>: who owns each outlet (cited on each outlet's file)</li>
-      </ul>
-    </div>
-    <div>
-      <h5>References</h5>
-      <ul>
-        <li><a href="https://en.wikipedia.org/wiki/Correspondence_analysis" target="_blank" rel="noopener">Correspondence analysis</a></li>
-        <li><a href="https://en.wikipedia.org/wiki/Logistic_regression" target="_blank" rel="noopener">Logistic regression</a></li>
-        <li><a href="https://en.wikipedia.org/wiki/Kaplan%E2%80%93Meier_estimator" target="_blank" rel="noopener">Kaplan-Meier estimator</a></li>
-        <li><a href="https://en.wikipedia.org/wiki/Granger_causality" target="_blank" rel="noopener">Lead-lag (Granger causality)</a></li>
-        <li><a href="https://arxiv.org/abs/2402.03216" target="_blank" rel="noopener">BGE M3 multilingual embeddings</a></li>
-        <li><a href="https://en.wikipedia.org/wiki/Permutation_test" target="_blank" rel="noopener">Permutation test</a>, <a href="https://en.wikipedia.org/wiki/Jaccard_index" target="_blank" rel="noopener">Jaccard index</a></li>
-      </ul>
-    </div>
-  </div>
+const FOOTER = `<footer class="colophon compact">
+  <p>Nazariya models how India's newsrooms cover the same events. It measures coverage, not truth or intent, and every estimate carries uncertainty. Data: <a href="health.html" target="_blank" rel="noopener">50 outlet feeds</a>, <a href="https://pib.gov.in" target="_blank" rel="noopener">PIB</a> press releases, <a href="https://www.wikidata.org" target="_blank" rel="noopener">Wikidata</a> names, owners from <a href="https://en.wikipedia.org" target="_blank" rel="noopener">Wikipedia</a> and populations from the <a href="https://censusindia.gov.in" target="_blank" rel="noopener">Census of India 2011</a>. <a href="methods.html" target="_blank" rel="noopener">Methods and references</a>.</p>
   <div class="bottom">
     <span>Built by <b>Sagnik</b></span><i>&#10022;</i>
     <a href="https://github.com/HalcyonVector" target="_blank" rel="noopener">GitHub @HalcyonVector</a><i>&#10022;</i>
