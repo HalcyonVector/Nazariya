@@ -197,8 +197,15 @@ def fix_published(dt: datetime | None, now: datetime) -> tuple[datetime | None, 
 LIVE_PAGE = re.compile(r"\blive\b|live[- ]updates|लाइव|अपडेट्स|news updates|ತಾಜಾ ಸುದ್ದಿ", re.IGNORECASE)
 
 
+# Rolling bulletins that reuse one URL for new items: Amar Ujala's "World Update" and "In the city
+# today", Eenadu's numbered "News in brief". A bare "update" in a headline is not enough.
+ROLLING_PAGE = re.compile(r"^\s*(वर्ल्ड|विश्व|न्यूज|महाराष्ट्र)\s+अपडेट|(शहर|सिटी) में आज\s*$|^\s*సంక్షిప్త వార్తలు")
+
+
 def is_live_page(url: str, *titles: str) -> bool:
     """Live blogs and rolling update pages change their headline by design; they are not edits."""
+    if any(ROLLING_PAGE.search(t or "") for t in titles):
+        return True
     return bool(re.search(r"(^|[/_-])live([/_-]|$)", urlsplit(url).path.lower())) or any(
         LIVE_PAGE.search(t or "") for t in titles)
 

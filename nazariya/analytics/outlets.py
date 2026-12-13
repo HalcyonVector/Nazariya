@@ -524,6 +524,9 @@ def agenda(f: Facts) -> dict:
             "outlets": rows}
 
 
+MIN_EDITS = 50  # fewer changed headlines than this is too few to rank an outlet's rate
+
+
 def headline_edits(f: Facts, limit: int = 60) -> dict:
     vol = Counter()
     for ev in f.cov.values():
@@ -532,6 +535,8 @@ def headline_edits(f: Facts, limit: int = 60) -> dict:
     per = Counter(e["outlet_id"] for e in f.edits if e["outlet_id"] in f.outlets)
     rate = [{"id": o, "name": f.outlets[o].name, "edits": n, "articles": vol[o],
              "per_1000": round(1000 * n / vol[o], 1) if vol[o] else None} for o, n in per.most_common()]
+    # ranked by rate, since a raw count mostly says who publishes most; small counts go last
+    rate.sort(key=lambda r: (r["edits"] < MIN_EDITS, -(r["per_1000"] or 0)))
     from ..textutil import edit_kind
     kinds = Counter(edit_kind(e["old_title"], e["new_title"]) for e in f.edits if e["outlet_id"] in f.outlets)
     recent = [{"outlet": f.outlets[e["outlet_id"]].name, "outlet_id": e["outlet_id"], "url": e["url"],
@@ -540,4 +545,4 @@ def headline_edits(f: Facts, limit: int = 60) -> dict:
                "minutes_after": round((e["seen_at"] - e["published_at"]).total_seconds() / 60)
                if e["published_at"] else None}
               for e in f.edits if e["outlet_id"] in f.outlets][:limit]
-    return {"ready": bool(recent), "total": len(f.edits), "kinds": dict(kinds), "by_outlet": rate, "recent": recent}
+    return {"ready": bool(recent), "total": sum(kinds.values()), "kinds": dict(kinds), "by_outlet": rate, "recent": recent}

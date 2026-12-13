@@ -80,10 +80,10 @@ def findings(r: dict) -> list[dict]:
         out.append({"section": "releases", "text": f"{100 * (1 - rp['reported_share']):.0f}% of {rp['releases']} government "
                     f"press releases were not picked up by any of the news outlets tracked."})
     ed = r.get("headline_edits", {})
-    if ed.get("ready") and ed["by_outlet"]:
+    if ed.get("ready") and ed["by_outlet"] and ed["by_outlet"][0]["edits"] >= outlets.MIN_EDITS:
         t = ed["by_outlet"][0]
-        out.append({"section": "headline_edits", "text": f"{t['name']} changed {t['edits']} "
-                    f"headline{'s' if t['edits'] != 1 else ''} after publishing, the most of any outlet."})
+        out.append({"section": "headline_edits", "text": f"{t['name']} changed {t['per_1000']:.0f} of every 1,000 "
+                    f"headlines after publishing, the highest rate among outlets with {outlets.MIN_EDITS} or more changes."})
     return out
 
 

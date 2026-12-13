@@ -14,6 +14,17 @@ from ..config import CONFIG
 from ..db import as_utc, copies, coverage, entities, event_facts, outlets, releases, removals, title_edits
 
 
+# Runs whose "edits" were our own change, not the newsroom's. On 23 Nov 2026 the sitemap reader
+# stopped taking image captions for headlines; the next run logged 292 Mathrubhumi captions as edited.
+OWN_FIX_RUNS = {("mathrubhumi", datetime(2026, 11, 24, 2, 57, tzinfo=timezone.utc))}
+
+
+def is_own_fix(edit: dict) -> bool:
+    from ..sources import IMAGE_NAME
+    run = as_utc(edit["seen_at"]).replace(second=0, microsecond=0)
+    return (edit["outlet_id"], run) in OWN_FIX_RUNS or bool(IMAGE_NAME.search(edit["old_title"]))
+
+
 @dataclass
 class Outlet:
     id: str
@@ -85,7 +96,8 @@ def load(engine: Engine, days: float = 28, now: datetime | None = None) -> Facts
     # edits stored before punctuation-only differences were ignored (e.g. "News" -> "News:")
     from ..textutil import is_live_page
     eds = [e for e in eds if _norm_title(e["old_title"]) != _norm_title(e["new_title"])
-           and not is_live_page(e["url"], e["old_title"], e["new_title"])]  # live blogs change by design
+           and not is_live_page(e["url"], e["old_title"], e["new_title"])  # live blogs change by design
+           and not is_own_fix(e)]
     for e in eds:
         e["seen_at"], e["published_at"] = as_utc(e["seen_at"]), as_utc(e["published_at"])
     with engine.connect() as conn:
