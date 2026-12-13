@@ -7,38 +7,106 @@ let A, MAP, NAME = {};
 const nm = (id) => NAME[id] || id;
 const gcol = (id) => GC[A.outlets[id]?.group] || MUTE;
 
-const ISSUE = new URLSearchParams(location.search).get("issue");
-const SOURCE = ISSUE && /^\d{4}-W\d{2}$/.test(ISSUE) ? `data/editions/${ISSUE}.json` : "data/analysis.json";
-getJSON(SOURCE).then((data) => {
+// sections that moved off the front page keep their old links
+if (!document.body.querySelector("#jump") && PAGE_OF[location.hash.slice(1)]) location.replace(sectionHref(location.hash.slice(1)));
+$("nav").innerHTML = navHTML();
+
+// each section renders only on the page that holds its element
+const RENDER = [[header, "ed-date"], [front, "findings"], [under, "underbox"], [peopleNews, "rising"], [outletMap, "mapsvg"], [attention, "grid"], [halfLife, "survsvg"], [teasers, "teasers"],
+  [leadLag, "rank"], [wire, "wirebox"], [copying, "copybox"], [edits, "editlist"], [removed, "removed"], [clock, "clockbox"], [agenda, "agendabox"], [named, "namedbox"], [ownership, "ownbox"], [directory, "dirbox"],
+  [selection, "forest"], [bridges, "bridgebox"], [breakout, "watch"], [releases, "pibbox"], [translation, "transbox"], [allStories, "allbox"], [issues, "issues"]];
+getJSON(ISSUE ? `data/editions/${ISSUE}.json` : "data/analysis.json").then((data) => {
   A = data;
   Object.entries(A.outlets).forEach(([id, o]) => (NAME[id] = o.name));
-  for (const f of [header, under, outletMap, leadLag, selection, attention, halfLife, wire, copying, edits, translation, releases, clock, ownership, breakout, removed, named, bridges, agenda, peopleNews, allStories, issues]) {
-    try { f(); } catch (e) { console.error(f.name, e); }
-  }
+  for (const [f, id] of RENDER) if ($(id)) { try { f(); } catch (e) { console.error(f.name, e); } }
+  if ($("jump")) $("jump").innerHTML = [...document.querySelectorAll(".page > .story")].map((s) => `<a href="#${s.id}">${esc(s.querySelector(".kicker").textContent.split("\u00b7")[0].trim())}</a>`).join("");
+  if (location.hash) document.getElementById(location.hash.slice(1))?.scrollIntoView({ behavior: "instant" });  // the page has grown since the browser jumped
 }).catch((e) => {
-  $("findings").innerHTML = `<li>The first model run has not finished yet. ${esc(e.message)}</li>`;
+  const el = $("findings") || $("jump");
+  el.innerHTML = `The first model run has not finished yet. ${esc(e.message)}`;
 });
+
+// a list cut to its first n rows, with a button for the rest
+function showAll(el, rows, n, what) {
+  if (rows.length <= n) return;
+  rows.slice(n).forEach((r) => (r.hidden = true));
+  const b = document.createElement("button");
+  b.className = "showall"; b.textContent = `Show all ${rows.length} ${what}`;
+  b.onclick = () => { rows.forEach((r) => (r.hidden = false)); b.remove(); };
+  el.after(b);
+}
 
 // ---------------------------------------------------------------- masthead + in brief
 function header() {
   if (A.issue) {
     document.querySelector(".mast").insertAdjacentHTML("afterbegin", `<div class="archive">Archived issue No. ${A.issue.number}, the week ${esc(A.issue.key)}, frozen ${when(A.issue.published_at)}. <a href="./">Back to today's paper &rarr;</a></div>`);
   }
-  const gen = new Date(A.generated_at), since = new Date(A.data_since || A.since);
+  $("ed-date").textContent = new Date(A.generated_at).toLocaleDateString("en-IN", { weekday: "long", day: "numeric", month: "long", year: "numeric" });
+}
+
+function front() {
+  const since = new Date(A.data_since || A.since);
   const days = Math.max(1, Math.round((Date.now() - since) / 864e5));
-  $("ed-date").textContent = gen.toLocaleDateString("en-IN", { weekday: "long", day: "numeric", month: "long", year: "numeric" });
   $("statline").innerHTML = [
     [A.events.toLocaleString(), "events"], [A.multi_outlet_events.toLocaleString(), "covered by 2+ outlets"],
     [Object.keys(A.outlets).length, "newsrooms"], [days, days > 1 ? "days of data" : "day of data"],
   ].map(([n, l]) => `<span><b>${n}</b>${l}</span>`).join("");
   $("generated").textContent = `Models updated ${ago(A.generated_at)}, from events since ${since.toLocaleDateString("en-IN", { day: "numeric", month: "short" })} (rolling ${Math.round(A.window_days)}-day window).`;
-  const anchor = { releases: "releases", selection: "lead", attention: "atlas", half_life: "life", lead_lag: "first", headline_edits: "edits", wire: "wire" };
+  const anchor = { selection: "lead", attention: "atlas", half_life: "life", lead_lag: "first", headline_edits: "edits" };
   const tick = A.findings.map((f) => `<span>${esc(f.text)}</span>`).join("");
   if (tick) $("ticker").innerHTML = tick + tick;  // doubled so the loop is seamless
   else $("ticker").closest(".ticker").remove();
   $("findings").innerHTML = A.findings.length
-    ? A.findings.map((f) => `<li><a href="#${anchor[f.section] || f.section}">${esc(f.text)}</a></li>`).join("")
+    ? A.findings.map((f) => { const id = anchor[f.section] || f.section; return `<li><a href="${PAGE_OF[id] ? sectionHref(id) : "#" + id}">${esc(f.text)}</a></li>`; }).join("")
     : `<li>Findings appear once the models have enough events.</li>`;
+}
+
+// ---------------------------------------------------------------- headlines written from the numbers,
+// shared by each section and by the front page's "Inside the paper"
+const HEAD = {
+  select(g) {
+    const G = A.selection.groups[g];
+    const s = G.features.filter((f) => f.share > 0.005 && (f.lo > 1 || f.hi < 1)).sort((a, b) => Math.abs(Math.log(b.or)) - Math.abs(Math.log(a.or)))[0];
+    return s && `${esc(g)} desks: "${esc(s.label.toLowerCase())}" ${s.or >= 1 ? "multiplies" : "cuts"} the odds of coverage <em>${s.or >= 1 ? s.or.toFixed(1) + "x" : "to " + s.or.toFixed(2) + "x"}</em>`;
+  },
+  copy() { const t = A.copying.edges[0]; return `${esc(nm(t.target))} ran <em>${t.n}</em> stories first published by ${esc(nm(t.source))}`; },
+  clock() { const t = A.clock.outlets[0]; return `${esc(t.name)} puts out <em>${pct(t.night)}</em> of its stories between 10 pm and 6 am`; },
+  owners() {
+    const O = A.ownership, pairs = O.groups.flatMap((g) => g.pairs);
+    const mult = pairs.reduce((s, p) => s + p.similarity / p.baseline, 0) / pairs.length;
+    return O.p_value < 0.05 ? `Sister outlets overlap <em>${mult.toFixed(1)}x</em> as much as comparable outlets`
+      : `No clear sign that sister outlets cover the same stories (p = ${O.p_value})`;
+  },
+  breakout() { const F = A.forecast; return F.watch.length && `<em>${pct(F.watch[0].p)}</em> chance: the story most likely to reach ${F.big} newsrooms`; },
+  bridges() { const t = A.bridges.flows.slice().sort((a, b) => b.share - a.share)[0]; return t && `<em>${pct(t.share)}</em> of stories that broke in ${esc(t.from)} reached ${esc(t.to)} outlets`; },
+  agenda() {
+    let best = null;
+    for (const o of A.agenda.outlets) for (const fr of A.agenda.frames) {
+      const c = o.frames[fr.key];
+      if (c && c.lo > 1 && (!best || c.ratio > best.ratio)) best = { o, fr, ratio: c.ratio };
+    }
+    return best && `${esc(best.o.name)} gives <em>${fmtX(best.ratio)}</em> the field's share to ${esc(best.fr.label)} stories`;
+  },
+};
+
+function teasers() {
+  const card = (id, label, ok, text) => { const t = ok && text(); return t ? `<a class="teaser" href="${sectionHref(id)}"><small>${label}</small><span class="hed">${t}</span></a>` : ""; };
+  const row = (page, title, cards) => `<div class="trow"><a class="tpage" href="${pageHref(page)}"><b>${title}</b>Open the page &rarr;</a>${cards.join("")}</div>`;
+  $("teasers").innerHTML = row("newsrooms", "Newsrooms", [
+    card("clock", "The clock", A.clock?.ready, HEAD.clock), card("copy", "Copy desk", A.copying?.ready, HEAD.copy),
+    card("owners", "Owners", A.ownership?.ready, HEAD.owners), card("agenda", "Agenda", A.agenda?.ready, HEAD.agenda)])
+    + row("stories", "Stories", [
+      card("select", "News value", A.selection?.ready, () => HEAD.select(Object.keys(A.selection.groups)[0])), card("bridges", "Language bridges", A.bridges?.ready, HEAD.bridges),
+      card("breakout", "Breakout watch", A.forecast?.ready, HEAD.breakout),
+      ISSUE ? "" : card("all", "All stories", true, () => `Search <em>every story</em> three or more newsrooms covered this month`)]);
+}
+
+// ---------------------------------------------------------------- the directory of outlets
+function directory() {
+  const by = {};
+  Object.entries(A.outlets).forEach(([id, o]) => (by[o.group] ||= []).push([id, o.name]));
+  $("dirbox").innerHTML = Object.keys(GC).filter((g) => by[g]).map((g) => `<div><h5><i class="dot" style="background:${GC[g]}"></i>${esc(g)} (${by[g].length})</h5><div class="chips">${
+    by[g].sort((x, y) => x[1].localeCompare(y[1])).map(([id, n]) => `<a class="chip" href="${outletHref(id)}">${esc(n)}</a>`).join("")}</div></div>`).join("");
 }
 
 // ---------------------------------------------------------------- lead: passed over
@@ -51,6 +119,7 @@ function under() {
     <div class="item"><a class="t" href="${storyHref(e.event_id)}">${esc(e.title)}</a>
       <div class="score"><b>${e.actual}/${Math.round(e.expected)}</b> other outlets picked it up, against the ${Math.round(e.expected)} expected</div>
       <div class="m">Broke in ${esc(e.broke_in)}, ${ago(e.first_seen)}. Covered by ${e.outlets.map((o) => `<a href="${outletHref(o)}">${esc(nm(o))}</a>`).join(", ")}.</div></div>`).join("");
+  showAll(el, [...el.children], 6, "stories");
 }
 
 // ---------------------------------------------------------------- the map
@@ -137,11 +206,11 @@ function leadLag() {
   if (!L.ready) { pending($("rank"), null, `${L.events} timed stories so far.`); $("heat").closest("details").remove(); return; }
   const top = L.rank[0];
   hed("hed-first", `${esc(top.name)} got there first <em>${pct(top.score)}</em> of the time`);
-  $("rank").innerHTML = L.rank.map((r) => `
+  $("rank").innerHTML = `<div class="cols3">` + L.rank.map((r) => `
     <div class="rrow" title="${r.n} stories; 95% interval ${pct(r.lo)} to ${pct(r.hi)}"><a href="${outletHref(r.id)}">${esc(r.name)}</a>
       <div class="track"><div class="ci" style="left:${100 * r.lo}%;width:${100 * (r.hi - r.lo)}%;background:${GC[r.group]}"></div><div class="pt" style="left:calc(${100 * r.score}% - 3px)"></div></div>
       <span>${pct(r.score)}</span></div>`).join("") +
-    `<div class="legend">${legendGroups()}<span>Bar: 95% interval</span></div>` +
+    `</div><div class="legend">${legendGroups()}<span>Bar: 95% interval</span></div>` +
     (L.excluded.length ? `<p class="small muted">Not timed (feeds give dates without times): ${L.excluded.map((o) => esc(o.name)).join(", ")}.</p>` : "");
   const cell = {}, deg = {};
   L.cells.forEach((c) => { cell[c.row + "|" + c.col] = c; deg[c.row] = (deg[c.row] || 0) + 1; });
@@ -192,8 +261,7 @@ function selection() {
     fsvg.innerHTML = s;
     $("fit").innerHTML = `<div><small>Outlet-story pairs</small><b>${G.pairs.toLocaleString()}</b></div><div><small>Outlets</small><b>${G.outlets.length}</b></div>
       <div><small>Base coverage rate</small><b>${pct(G.base_rate, 1)}</b></div><div><small>Held-out AUC</small><b>${G.auc.toFixed(2)}</b></div>`;
-    const sig = G.features.filter((f) => f.share > 0.005 && (f.lo > 1 || f.hi < 1)).sort((a, b) => Math.abs(Math.log(b.or)) - Math.abs(Math.log(a.or)))[0];
-    if (sig) hed("hed-select", `${esc(g)} desks: "${esc(sig.label.toLowerCase())}" ${sig.or >= 1 ? "multiplies" : "cuts"} the odds of coverage <em>${sig.or >= 1 ? sig.or.toFixed(1) + "x" : "to " + sig.or.toFixed(2) + "x"}</em>`);
+    hed("hed-select", HEAD.select(g));
   };
   box.innerHTML = "";
   names.forEach((n) => { const b = document.createElement("button"); b.className = "pill"; b.textContent = n; b.onclick = () => draw(n); box.appendChild(b); });
@@ -224,20 +292,19 @@ function attention() {
     const s = M.states.find((x) => x.code === code);
     Object.values(cells).forEach((c) => c.classList.remove("on")); cells[code].classList.add("on");
     const by = Object.entries(s.by_group).map(([g, n]) => `<div class="nb"><span><i class="dot" style="background:${GC[g]}"></i>${esc(g)}</span><span>${n}</span></div>`).join("");
-    $("detail").innerHTML = `<h3>${esc(s.name)}</h3>
+    $("detail").innerHTML = `<div><h3>${esc(s.name)}</h3>
       <div class="big" style="color:${(s.ratio ?? 1) >= 1 ? PINK : GREEN};-webkit-text-stroke:1.5px ${INK}">${fmtX(s.ratio)}</div>
-      <small class="muted">of the coverage the model expects</small>
-      <div class="kv"><div><small>Expected</small><b>${Math.round(s.expected)}</b></div><div><small>Actual</small><b>${s.pairs}</b></div>
-        <div><small>Stories naming it</small><b>${s.events}</b></div><div><small>People (2011)</small><b>${(s.population / 1e6).toFixed(1)}M</b></div></div>
-      <h5>By outlet group</h5>${by}
-      <div class="eq">log E[coverage] = ${M.coef.intercept}<br>+ ${M.coef.log_population} &middot; log(population)<br>${M.coef.log_km_from_delhi < 0 ? "&minus;" : "+"} ${Math.abs(M.coef.log_km_from_delhi)} &middot; log(km from Delhi + 50)</div>`;
+      <small class="muted">of the coverage the model expects</small></div>
+      <div class="kv"><div><small>Expected</small><b>${Math.round(s.expected).toLocaleString()}</b></div><div><small>Actual</small><b>${s.pairs.toLocaleString()}</b></div>
+        <div><small>Stories naming it</small><b>${s.events.toLocaleString()}</b></div><div><small>People (2011)</small><b>${(s.population / 1e6).toFixed(1)}M</b></div></div>
+      <div><h5>By outlet group</h5>${by}</div>`;
   };
   const big = M.states.filter((s) => s.population >= 1e7 && s.ratio != null).sort((a, b) => a.ratio - b.ratio);
   if (big.length) {
     hed("hed-atlas", `${esc(big[0].name)} gets <em>${fmtX(big[0].ratio)}</em> the coverage it should`);
     show(big[0].code);
   }
-  $("atlasmethod").textContent = `${M.pairs.toLocaleString()} outlet-story pairs naming a state (dateline-only Delhi mentions dropped). Poisson regression; deviance explained ${M.d2}.`;
+  $("atlasmethod").textContent = `${M.pairs.toLocaleString()} outlet-story pairs naming a state (dateline-only Delhi mentions dropped). Poisson regression: log E[coverage] = ${M.coef.intercept} + ${M.coef.log_population} log(population) ${M.coef.log_km_from_delhi < 0 ? "-" : "+"} ${Math.abs(M.coef.log_km_from_delhi)} log(km from Delhi + 50); deviance explained ${M.d2}.`;
 }
 
 // ---------------------------------------------------------------- shelf life
@@ -267,9 +334,19 @@ function halfLife() {
   box.innerHTML = "";
   dims.forEach((d) => { const b = document.createElement("button"); b.className = "pill"; b.textContent = d; b.onclick = () => draw(d); box.appendChild(b); });
   draw(dims.includes("Where") ? "Where" : dims[0]);
+  // the extremes across every way of splitting the stories
+  // (size is left out: bigger stories last longer almost by definition)
+  const label = (dim, n) => (dim === "Broke in" ? "Broke in " + n.replace(/^A /, "a ") : dim === "Frame" ? n[0].toUpperCase() + n.slice(1) + " stories" : n);
+  const ends = Object.entries(H.dimensions).filter(([dim]) => dim !== "Size").flatMap(([dim, rows]) => rows.map((s) => ({ ...s, name: label(dim, s.name) }))).filter((s) => s.half_life_days != null).sort((x, y) => y.half_life_days - x.half_life_days);
+  const list = (title, rows) => `<div><h5>${title}</h5>${rows.map((s) => `<div class="nb"><span>${esc(s.name)}</span><span>${hours(s.half_life_days)}</span></div>`).join("")}</div>`;
+  if (ends.length >= 8) $("lifeends").innerHTML = list("Longest lived", ends.slice(0, 4)) + list("Shortest lived", ends.slice(-4).reverse());
   const w = Object.fromEntries((H.dimensions.Where || []).map((s) => [s.name, s]));
   if (w.Northeast?.half_life_days && w["Other states"]?.half_life_days)
-    hed("hed-life", `Northeast stories fade in <em>${hours(w.Northeast.half_life_days)}</em>; others last ${hours(w["Other states"].half_life_days)}`);
+{
+    const ne = w.Northeast.half_life_days, rest = w["Other states"].half_life_days;
+    hed("hed-life", ne >= rest ? `Northeast stories last <em>${hours(ne)}</em>; those from other states fade in ${hours(rest)}`
+      : `Northeast stories fade in <em>${hours(ne)}</em>; those from other states last ${hours(rest)}`);
+  }
 }
 
 // ---------------------------------------------------------------- wire desk
@@ -284,8 +361,7 @@ function wire() {
       <div class="bar"><i style="width:${100 * r.own}%;background:${GC[r.group]}"></i></div>
       <span class="own" style="${r.own < 0.5 ? `background:${PINK};padding:0 3px` : ""}">${pct(r.own)}</span></div>`;
   const rows = [...W.rows].reverse();
-  el.innerHTML = rows.slice(0, 12).map(row).join("") +
-    (rows.length > 12 ? `<details class="more"><summary>All ${rows.length} outlets</summary>${rows.slice(12).map(row).join("")}</details>` : "") +
+  el.innerHTML = `<div class="cols3">${rows.map(row).join("")}</div>` +
     `<div class="legend">${legendGroups()}</div>`;
 }
 
@@ -293,9 +369,8 @@ function wire() {
 function copying() {
   const C = A.copying, el = $("copybox");
   if (!C.ready) return pending(el, null, "No uncredited outlet-to-outlet copying found yet.");
-  const t = C.edges[0];
-  hed("hed-copy", `${esc(nm(t.target))} ran <em>${t.n}</em> stories first published by ${esc(nm(t.source))}`);
-  el.innerHTML = C.edges.slice(0, 20).map((e) => `
+  hed("hed-copy", HEAD.copy());
+  el.innerHTML = C.edges.slice(0, 21).map((e) => `
     <div class="crow"><a href="${outletHref(e.source)}"><i class="dot" style="background:${gcol(e.source)}"></i>${esc(nm(e.source))}</a><span class="arrow">&rarr;</span>
       <a href="${outletHref(e.target)}"><i class="dot" style="background:${gcol(e.target)}"></i>${esc(nm(e.target))}</a>
       <span class="n">${e.n} stories${e.share_of_target != null ? `, ${pct(e.share_of_target, 1)}` : ""}</span></div>`).join("") +
@@ -308,7 +383,7 @@ function edits() {
   if (!E.ready) { pending($("editlist"), null, "No changed headlines yet. The log starts with the scheduled runs."); $("editrate").remove(); return; }
   hed("hed-edits", `<em>${E.total.toLocaleString()}</em> headlines changed after publishing`);
   const kc = E.kinds || {};
-  $("editlist").innerHTML = E.recent.slice(0, 20).map((e) => `
+  $("editlist").innerHTML = E.recent.slice(0, 12).map((e) => `
     <div class="edit"><div class="o"><a class="tag" href="${outletHref(e.outlet_id)}" style="background:${gcol(e.outlet_id)};color:#fff">${esc(e.outlet)}</a>
       <span class="kind k-${(e.kind || "").split(" ")[0]}">${esc(e.kind || "")}</span>${e.minutes_after != null ? ` changed within ${e.minutes_after < 120 ? e.minutes_after + " min" : Math.round(e.minutes_after / 60) + " h"} of publishing` : ""} &middot; ${extLink(e.url, "read the article")}</div>
       <div class="h">${diffWords(e.old, e.new)}</div></div>`).join("");
@@ -322,7 +397,7 @@ function translation() {
   const T = A.translation, el = $("transbox");
   if (!T.ready) return pending(el, T);
   el.innerHTML = `<p class="small muted" style="margin-top:0">${T.events.toLocaleString()} stories covered in both languages. Median distance ${T.median.toFixed(3)}.</p>` +
-    T.top.slice(0, 5).map((e) => `<div class="titem"><a class="t" href="${storyHref(e.event_id)}">${esc(e.title)}</a>
+    T.top.slice(0, 10).map((e) => `<div class="titem"><a class="t" href="${storyHref(e.event_id)}">${esc(e.title)}</a>
       <div class="m"><b>${e.drift.toFixed(3)}</b>, further apart than ${e.percentile}% of stories &middot; ${e.en} English, ${e.hi} Hindi outlets</div></div>`).join("");
 }
 
@@ -335,7 +410,7 @@ function allStories() {
     hed("hed-all", `<em>${rows.length.toLocaleString()}</em> stories covered by three or more newsrooms`);
     const render = (q) => {
       const ql = q.trim().toLowerCase();
-      const hits = rows.filter((r) => !ql || r.title.toLowerCase().includes(ql)).slice(0, 60);
+      const hits = rows.filter((r) => !ql || r.title.toLowerCase().includes(ql)).slice(0, 45);
       box.innerHTML = hits.length ? hits.map((r) => `<a class="srow" href="${storyHref(r.id)}"><span class="st">${esc(r.title)}</span>
         <span class="sm">${r.n_outlets} outlets${r.langs.hi && r.langs.en ? " &middot; both languages" : ""} &middot; ${ago(r.first_seen)}</span></a>`).join("")
         : `<p class="muted">No story matches "${esc(q)}".</p>`;
@@ -359,20 +434,20 @@ function releases() {
   if (!R || !R.ready) return pending(el, R);
   hed("hed-pib", `<em>${pct(1 - R.reported_share)}</em> of government announcements went unreported`);
   const rows = R.ministries.filter((m) => m.releases >= 3);
-  el.innerHTML = `<h5>Share reported, by ministry (3+ releases)</h5>` + rows.map((m) => `
+  el.innerHTML = `<h5>Share reported, by ministry (3+ releases)</h5><div class="cols2">` + rows.map((m) => `
     <div class="wrow" title="${m.releases} releases; 95% interval ${pct(m.lo)} to ${pct(m.hi)}; ${m.mean_outlets} outlets on average">
       <span>${esc(m.ministry)}</span><div class="bar"><i style="width:${100 * m.reported}%;background:${m.reported < 0.5 ? PINK : BLUE}"></i></div>
-      <span class="own">${pct(m.reported)}</span></div>`).join("") +
-    (R.unreported.length ? `<h5>Recent releases nobody ran</h5>` + R.unreported.slice(0, 6).map((r) => `<div class="titem">
-      <div class="t">${extLink(r.url, esc(r.title))}</div><div class="m">${esc(r.ministry)} &middot; ${ago(r.published_at)}</div></div>`).join("") : "");
+      <span class="own">${pct(m.reported)}</span></div>`).join("") + `</div>` +
+    (R.unreported.length ? `<h5>Recent releases nobody ran</h5><div class="cols2">` + R.unreported.slice(0, 6).map((r) => `<div class="titem">
+      <div class="t">${extLink(r.url, esc(r.title))}</div><div class="m">${esc(r.ministry)} &middot; ${ago(r.published_at)}</div></div>`).join("") + `</div>` : "");
+  showAll(el.querySelector(".cols2"), [...el.querySelectorAll(".wrow")], 24, "ministries");
 }
 
 // ---------------------------------------------------------------- the newsroom clock
 function clock() {
   const C = A.clock, el = $("clockbox");
   if (!C || !C.ready) return pending(el, C);
-  const top = C.outlets[0];
-  hed("hed-clock", `${esc(top.name)} puts out <em>${pct(top.night)}</em> of its stories between 10 pm and 6 am`);
+  hed("hed-clock", HEAD.clock());
   let h = `<table class="clock"><tr><th></th>${Array.from({ length: 24 }, (_, i) => `<th>${i % 3 === 0 ? i : ""}</th>`).join("")}<th>night</th></tr>`;
   for (const o of C.outlets) {
     const mx = Math.max(...o.hours);
@@ -383,6 +458,9 @@ function clock() {
   }
   el.innerHTML = h + `</table><div class="legend"><span><i class="dot" style="background:${BLUE}"></i>10 pm to 6 am</span><span><i class="dot" style="background:${PINK}"></i>daytime</span><span>Darker: more of that outlet's stories</span></div>` +
     (C.partial.length || C.excluded.length ? `<p class="small muted">Not shown yet: ${[...C.partial, ...C.excluded].map(esc).join(", ")}. Their feeds have so far shown only part of the day, or dates without times.</p>` : "");
+  // as many rows as the copy desk beside it is tall
+  const beside = A.copying?.edges?.length || 0;
+  showAll(el, [...el.querySelectorAll("tr")].slice(1), Math.max(16, Math.round(Math.min(beside, 21) * 2.7) - 6), "outlets");
 }
 
 // ---------------------------------------------------------------- who owns the news
@@ -390,17 +468,14 @@ function ownership() {
   const O = A.ownership, el = $("ownbox");
   if (!O || !O.ready) return pending(el, O);
   const pairs = O.groups.flatMap((g) => g.pairs.map((p) => ({ ...p, group: g.group })));
-  const mult = pairs.reduce((s, p) => s + p.similarity / p.baseline, 0) / pairs.length;
-  hed("hed-own", O.p_value < 0.05
-    ? `Sister outlets share <em>${mult.toFixed(1)}x</em> more of their stories than comparable outlets`
-    : `No clear sign that sister outlets cover the same stories (p = ${O.p_value})`);
+  hed("hed-own", HEAD.owners());
   const mx = Math.max(...pairs.map((p) => p.similarity), 0.2);
-  el.innerHTML = pairs.sort((a, b) => b.similarity / b.baseline - a.similarity / a.baseline).map((p) => `
+  el.innerHTML = `<div class="cols2">` + pairs.sort((a, b) => b.similarity / b.baseline - a.similarity / a.baseline).map((p) => `
     <div class="dumb" title="overlap ${pct(p.similarity, 1)}; different-owner outlets in the same languages ${pct(p.baseline, 1)}">
       <span><a href="${outletHref(p.a)}">${esc(p.a_name)}</a> &amp; <a href="${outletHref(p.b)}">${esc(p.b_name)}</a><small>${esc(p.group)}</small></span>
       <div class="dtrack"><i class="base" style="left:${100 * p.baseline / mx}%"></i><i class="bar" style="left:${100 * p.baseline / mx}%;width:${100 * Math.max(0, p.similarity - p.baseline) / mx}%"></i><i class="pt" style="left:${100 * p.similarity / mx}%"></i></div>
       <b>${pct(p.similarity)}</b></div>`).join("") +
-    `<div class="legend"><span><i class="dot" style="background:${PAPER}"></i>comparable different-owner outlets</span><span><i class="dot" style="background:${GREEN}"></i>the sister pair</span></div>`;
+    `</div><div class="legend"><span><i class="dot" style="background:${PAPER}"></i>comparable different-owner outlets</span><span><i class="dot" style="background:${GREEN}"></i>the sister pair</span></div>`;
   $("ownmethod").textContent = `${O.outlets} outlets. Overlap: Jaccard index of stories covered by 3+ outlets. Test: owners shuffled within each language, ${O.permutations.toLocaleString()} times; p = ${O.p_value}.`;
 }
 
@@ -409,17 +484,17 @@ function breakout() {
   const F = A.forecast, el = $("watch");
   if (!F || !F.ready) { pending(el, F); $("scorecard").remove(); return; }
   const S = F.score;
-  if (F.watch.length) hed("hed-break", `<em>${pct(F.watch[0].p)}</em> chance: the story most likely to reach ${F.big} newsrooms`);
+  hed("hed-break", HEAD.breakout());
   el.innerHTML = F.watch.length ? F.watch.map((w) => `
     <div class="item"><div>${w.page ? `<a class="t" href="${storyHref(w.event_id)}">${esc(w.title)}</a>` : `<span class="t">${esc(w.title)}</span>`}
       <div class="m">${w.n_outlets} outlet${w.n_outlets === 1 ? "" : "s"} so far &middot; first seen ${ago(w.first_seen)}</div></div>
-      <div class="score"><b>${pct(w.p)}</b> chance of ${F.big}+</div></div>`).join("")
+      <div class="score" title="chance of reaching ${F.big} or more newsrooms"><b>${pct(w.p)}</b></div></div>`).join("")
     : pendingHTML("No story is between 2 and 12 hours old right now.");
-  $("scorecard").innerHTML = `<h3>The model's record</h3>
+  $("scorecard").innerHTML = `<div><h3>The model's record</h3>
+    <p class="small muted">Fitted on the older 70% of ${F.trained_on.toLocaleString()} finished stories, scored on the newer 30%. Base rate ${pct(S.base_rate, 1)}.</p></div>
     <div class="kv"><div><small>Held-out stories</small><b>${S.test_stories.toLocaleString()}</b></div><div><small>Broke out</small><b>${S.test_breakouts}</b></div>
       <div><small>AUC</small><b>${S.auc ?? "n/a"}</b></div><div><small>Hit rate, top ${S.top_k}</small><b>${pct(S.hit_rate_top)}</b></div></div>
-    <h5>Predicted vs what happened</h5>${S.calibration.map((c) => `<div class="nb"><span>said ${pct(c.predicted)}</span><span>${pct(c.observed)} did (${c.n})</span></div>`).join("")}
-    <p class="small muted">Fitted on the older 70% of ${F.trained_on.toLocaleString()} finished stories, scored on the newer 30%. Base rate ${pct(S.base_rate, 1)}.</p>`;
+    <div><h5>Predicted vs what happened</h5>${S.calibration.map((c) => `<div class="nb"><span>said ${pct(c.predicted)}</span><span>${pct(c.observed)} did (${c.n})</span></div>`).join("")}</div>`;
 }
 
 // ---------------------------------------------------------------- stories that disappeared
@@ -456,6 +531,7 @@ function named() {
     }).join("") + "</tr>";
   }
   el.innerHTML = h + "</table>";
+  showAll(el, [...el.querySelectorAll("tr")].slice(1), 20, "outlets");
   $("namedmethod").textContent = `${N.stories.toLocaleString()} stories, ${N.tests} outlet-name comparisons; exact binomial tests against the peers' rate, Benjamini-Hochberg false-discovery rate 5%. Cells need 5+ expected mentions.` +
     (N.left_out.length ? ` Left out (headlines rebuilt from web addresses, where names cannot be read): ${N.left_out.join(", ")}.` : "");
 }
@@ -464,8 +540,7 @@ function named() {
 function bridges() {
   const B = A.bridges, el = $("bridgebox");
   if (!B || !B.ready) return pending(el, B);
-  const top = B.flows.slice().sort((a, b) => b.share - a.share)[0];
-  if (top) hed("hed-bridge", `<em>${pct(top.share)}</em> of stories that broke in ${esc(top.from)} reached ${esc(top.to)} outlets`);
+  hed("hed-bridge", HEAD.bridges());
   el.innerHTML = B.flows.map((f) => `<div class="flow"><span class="lang">${esc(f.from)}</span><span class="arr">&rarr;</span><span class="lang">${esc(f.to)}</span>
       <b>${pct(f.share)}</b><small>${f.crossed} of ${f.stories} stories${f.median_hours != null ? `, median ${f.median_hours} h` : ""}</small></div>`).join("") +
     (B.bridges.length ? `<h5>First to carry a story across</h5>` + B.bridges.slice(0, 8).map((b) =>
@@ -476,12 +551,7 @@ function bridges() {
 function agenda() {
   const G = A.agenda, el = $("agendabox");
   if (!G || !G.ready) return pending(el, G);
-  let best = null;
-  for (const o of G.outlets) for (const fr of G.frames) {
-    const c = o.frames[fr.key];
-    if (c && c.lo > 1 && (!best || c.ratio > best.ratio)) best = { o, fr, ratio: c.ratio };
-  }
-  if (best) hed("hed-agenda", `${esc(best.o.name)} gives <em>${fmtX(best.ratio)}</em> the field's share to ${esc(best.fr.label)} stories`);
+  hed("hed-agenda", HEAD.agenda());
   let h = `<table class="named agenda"><tr><th></th>${G.frames.map((f) => `<th class="c"><span>${esc(f.label)}</span></th>`).join("")}</tr>`;
   for (const o of G.outlets) {
     h += `<tr><th class="r"><a href="${outletHref(o.id)}">${esc(o.name)}</a></th>` + G.frames.map((f) => {
@@ -492,6 +562,7 @@ function agenda() {
     }).join("") + "</tr>";
   }
   el.innerHTML = h + `</table><p class="small muted">Outlined: the 95% interval excludes 1x. Frames are predicted per article by a classifier trained on LLM labels (provisional).</p>`;
+  showAll(el, [...el.querySelectorAll("tr")].slice(1), 25, "outlets");
 }
 
 // ---------------------------------------------------------------- who's in the news

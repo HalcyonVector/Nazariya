@@ -52,12 +52,25 @@ const FOOTER = `<footer class="colophon compact">
   </div>
 </footer>`;
 
+// the main navigation, on every page; an archived issue stays open while moving between its pages
+const ISSUE = (/^\d{4}-W\d{2}$/.exec(new URLSearchParams(location.search).get("issue") || "") || [null])[0];
+const PAGE_OF = { first: "newsrooms", wire: "newsrooms", copy: "newsrooms", edits: "newsrooms", clock: "newsrooms", agenda: "newsrooms", named: "newsrooms", owners: "newsrooms", directory: "newsrooms",
+  select: "stories", bridges: "stories", breakout: "stories", releases: "stories", translation: "stories", all: "stories" };
+const pageHref = (p) => (p ? p + ".html" : "./") + (ISSUE ? `?issue=${ISSUE}` : "");
+const sectionHref = (id) => pageHref(PAGE_OF[id]) + "#" + id;
+const navHTML = () => {
+  const here = location.pathname.split("/").pop().replace(/(index)?\.html$/, "");
+  return [["", "Front page"], ["newsrooms", "Newsrooms"], ["stories", "Stories"], ["compare", "Head to head"], ["methods", "Methods"]]
+    .map(([p, l]) => `<a href="${p === "compare" || p === "methods" ? p + ".html" : pageHref(p)}"${p === here ? ' class="on" aria-current="page"' : ""}>${l}</a>`).join("");
+};
+
 // the masthead and footer shared by the inside pages
 function shell(kicker) {
   document.body.insertAdjacentHTML("afterbegin", `<div class="paper" id="paper">
     <header class="mast small">
-      <div class="edition"><a href="./">&larr; Front page</a><span class="ed-mid">${esc(kicker)}</span><span><a href="methods.html">Methods</a> &middot; <a href="health.html" target="_blank" rel="noopener">Sources</a></span></div>
+      <div class="edition"><a href="./">&larr; Front page</a><span class="ed-mid">${esc(kicker)}</span><a href="health.html" target="_blank" rel="noopener">Sources and feed status</a></div>
       <a class="nameplate-link" href="./"><h1 class="nameplate"><span>Nazariya</span></h1></a>
+      <nav class="sections">${navHTML()}</nav>
     </header>
     <main class="inside" id="inside"><p class="dek">Loading</p></main>
     ${FOOTER}</div>`);

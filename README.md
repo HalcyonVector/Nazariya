@@ -2,7 +2,7 @@
 
 When fifty Indian newsrooms cover the same day of news, who gets there first, who copies whom, which stories and which states get passed over, how long a story stays alive, and do outlets with the same owner cover the same things? Nazariya answers that from the news itself. Every four hours it reads the feeds of 50 outlets in eight languages (English, Hindi, Tamil, Bengali, Marathi, Malayalam, Telugu and Kannada) plus the government's press releases, extracts each article's text, removes duplicates and detects agency copy, and matches articles about the same event across languages with multilingual embeddings. Each event is then condensed into a small, permanent record (who covered it, when, with what kind of copy, naming which people and states), and a set of models is fitted on those records: a selection model of what makes a story news, a coverage model per state, survival curves for how long stories last, a map of which newsrooms think alike, lead-lag timing, and a permutation test of whether shared ownership shows up in coverage.
 
-Built with Python (trafilatura, sentence-transformers with BGE-M3, scikit-learn, SciPy, SQLAlchemy on SQLite) and a static vanilla JS front page, rebuilt by GitHub Actions every four hours from public outlet feeds, PIB press releases, Wikidata, Wikipedia and the Census of India.
+Built with Python (trafilatura, sentence-transformers with BGE-M3, scikit-learn, SciPy, SQLAlchemy on SQLite) and a static vanilla JS site, rebuilt by GitHub Actions every four hours from public outlet feeds, PIB press releases, Wikidata, Wikipedia and the Census of India.
 
 > **What it's for:** reading the news about the news. Open the front page to see which stories the newsrooms let go this week, then follow any story to see who broke it, who followed and when, every outlet's headline side by side, and who stayed silent; or open any outlet's file to see where it sits among its peers, when it publishes, what it skips and who owns it.
 
@@ -123,6 +123,7 @@ Real problems found while building it, and what changed:
 
 ### UI: A Newspaper About Newspapers
 
+- **A short front page, then two inside pages:** the front page carries the strongest findings (stories let go, who's in the news, the outlet map, the atlas and shelf life). [Newsrooms](https://halcyonvector.github.io/Nazariya/newsrooms.html) holds the outlet-by-outlet comparisons and a directory of every outlet's file; [Stories](https://halcyonvector.github.io/Nazariya/stories.html) holds news value, language bridges, the breakout forecast, government releases and the searchable story list.
 - **A risograph-printed broadsheet:** a nameplate with an off-register print effect, a twelve-column grid with column rules, four fluorescent inks on cream paper, halftone panels and a scrolling findings ticker. Each section's headline is written from its own numbers.
 - **Honest empty states:** a section without enough data says so, and why, inside its own story.
 - **Works on a phone:** every page stacks to one column without sideways scrolling, and motion stops when the system asks for reduced motion.
@@ -247,7 +248,7 @@ Nazariya/
 ├── scripts/
 │   ├── state.sh                   # encrypted pull and push of the SQLite state
 │   └── home_ingest.ps1            # the home-PC task for outlets that block datacenter IPs
-├── site/                          # front page, story and outlet pages, sources page
+├── site/                          # front page, newsrooms and stories pages, story and outlet files, sources page
 ├── labels/                        # event-pair and framing labels (LLM silver, some human)
 ├── reports/                       # embedding, clustering and entity-linking evaluations
 └── tests/

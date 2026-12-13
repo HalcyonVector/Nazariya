@@ -16,8 +16,9 @@ if (!/^\d+$/.test(id)) {
 function render(S) {
   document.title = `${S.title} · Nazariya`;
   const t0 = new Date(S.first_seen).getTime();
+  const firstOutlet = Math.min(...S.outlets.map((o) => new Date(o.first_at)));  // as on the timeline; an agency may have been earlier
   const rel = (iso) => {
-    const h = (new Date(iso) - t0) / 3.6e6;
+    const h = (new Date(iso) - firstOutlet) / 3.6e6;
     return h < 0.05 ? "first" : h < 1 ? `+${Math.round(h * 60)} min` : h < 48 ? `+${h.toFixed(h < 10 ? 1 : 0)} h` : `+${(h / 24).toFixed(1)} days`;
   };
   const span = (new Date(S.last_seen) - t0) / 3.6e6;
@@ -26,6 +27,9 @@ function render(S) {
     ["Outlets", S.n_outlets], ["Articles", S.n_articles], ["Story ran for", span < 1 ? `${Math.round(span * 60)} min` : span < 48 ? `${span.toFixed(1)} h` : `${(span / 24).toFixed(1)} days`],
     ["Expected", S.expected != null ? `~${Math.round(S.expected)} more` : "n/a"],
   ];
+  // a long list of headlines runs the full width in two columns; a short one sits under the timeline
+  // past 14 outlets the timeline splits into two panels and the side cards move under it
+  const wide = S.outlets.length > 14, many = S.outlets.length > 8, headlines = `<h3 class="sub">Every outlet's headline</h3><div id="heads"${many ? ' class="cols2"' : ""}></div>`;
   $("inside").innerHTML = `
     <div class="story-head">
       <div class="kicker k-pink">Story file &middot; broke in ${esc(S.broke_in)}${S.broke_as ? ` as ${esc(S.broke_as)}` : ""}</div>
@@ -33,19 +37,18 @@ function render(S) {
       <p class="dek">First reported ${when(S.first_seen)} IST. Covered by ${langs} outlet${S.n_outlets > 1 ? "s" : ""}${S.states.length ? `; naming ${S.states.slice(0, 3).map(esc).join(", ")}${S.states.length > 3 ? ` and ${S.states.length - 3} more states` : ""}` : ""}.</p>
       <div class="statline left">${facts.map(([k, v]) => `<span><b>${esc(v)}</b>${esc(k)}</span>`).join("")}</div>
     </div>
-    <div class="inside-grid">
+    <div class="inside-grid${wide ? " wide" : ""}">
       <section class="col-main">
         <h3 class="sub">Who got there, and when</h3>
-        <div class="halftone-box"><svg id="tl"></svg></div>
+        <div class="halftone-box tl">${wide ? "<svg></svg><svg></svg>" : "<svg></svg>"}</div>
         <div class="legend">${legendGroups()}<span><i class="dot" style="background:${PAPER}"></i>agency copy only</span></div>
-        <h3 class="sub">Every outlet's headline</h3>
-        <div id="heads"></div>
+        ${many ? "" : headlines}
       </section>
       <aside class="col-side">
         <div class="file"><h3>Stayed silent</h3><div id="silent"></div></div>
-        <div class="file" style="margin-top:28px;box-shadow:6px 6px 0 var(--blue)"><h3>The file</h3><div id="facts"></div></div>
+        <div class="file" style="box-shadow:6px 6px 0 var(--blue)"><h3>The file</h3><div id="facts"></div></div>
       </aside>
-    </div>`;
+    </div>${many ? headlines : ""}`;
   timeline(S);
 
   $("heads").innerHTML = S.outlets.map((o) => `
@@ -71,11 +74,17 @@ function render(S) {
 }
 
 function timeline(S) {
-  const rows = S.outlets, H = 34 + rows.length * 26, W = 760, L = 200, R = 50;
-  const ts = rows.map((o) => new Date(o.first_at).getTime());
+  const svgs = [...document.querySelectorAll(".tl svg")], per = Math.ceil(S.outlets.length / svgs.length);
+  svgs.forEach((svg, i) => panel(svg, S.outlets, S.outlets.slice(i * per, (i + 1) * per), per, svgs.length > 1 ? 580 : 760));
+}
+
+// one panel of the timeline: some of the outlets, on the time scale of all of them
+function panel(tl, all, rows, slots, W) {
+  const H = 34 + slots * 26, L = W < 700 ? 165 : 200, R = 50;
+  const ts = all.map((o) => new Date(o.first_at).getTime());
   const t0 = Math.min(...ts), t1 = Math.max(...ts, t0 + 3.6e6);
   const X = (t) => L + ((t - t0) / (t1 - t0)) * (W - L - R);
-  const hours = (t1 - t0) / 3.6e6, step = hours <= 6 ? 1 : hours <= 24 ? 3 : hours <= 72 ? 12 : 24;
+  const hours = (t1 - t0) / 3.6e6, step = hours <= 6 ? 1 : hours <= 24 ? 3 : hours <= 72 ? 12 : 24 * Math.ceil(hours / 24 / 7);
   let s = "";
   for (let h = 0; h <= hours + 1e-9; h += step) {
     const x = X(t0 + h * 3.6e6);
@@ -88,7 +97,6 @@ function timeline(S) {
     s += `<circle cx="${x}" cy="${y}" r="8" fill="${allWire ? PAPER : GC[o.group]}" stroke="${INK}" stroke-width="2"><title>${esc(o.name)}: ${when(o.first_at)} IST${allWire ? ", agency copy" : ""}</title></circle>`;
     if (o.edits.length) s += `<text x="${x + 13}" y="${y + 4}" font-size="11" font-weight="700" fill="${PINK}">edited</text>`;
   });
-  const tl = $("tl");
   tl.setAttribute("viewBox", `0 0 ${W} ${H}`);
   tl.innerHTML = s;
 }

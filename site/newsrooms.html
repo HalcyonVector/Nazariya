@@ -1,0 +1,121 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Newsrooms · Nazariya</title>
+<meta name="description" content="How India's newsrooms work: who publishes first, who relies on agency copy, who copies whom, when each one publishes, what it changes afterwards and who owns it.">
+<meta property="og:title" content="Newsrooms · Nazariya">
+<meta property="og:description" content="How India's newsrooms work: who publishes first, who relies on agency copy, who copies whom, when each one publishes, what it changes afterwards and who owns it.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Fraunces:ital,opsz,wght@0,9..144,400;0,9..144,600;0,9..144,800;0,9..144,900;1,9..144,400;1,9..144,700&family=Work+Sans:wght@400;500;600;700&family=Tiro+Devanagari+Hindi&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="style.css?v=22">
+<link rel="alternate" type="application/rss+xml" title="Nazariya: weekly issues" href="data/feed.xml">
+</head>
+<body>
+<div class="paper">
+
+<header class="mast small">
+  <div class="edition">
+    <span id="ed-date">Today</span>
+    <span class="ed-mid">How the newsrooms work</span>
+    <a href="health.html" target="_blank" rel="noopener">Sources and feed status</a>
+  </div>
+  <a class="nameplate-link" href="./"><h1 class="nameplate"><span>Nazariya</span></h1></a>
+  <nav class="sections" id="nav"></nav>
+</header>
+
+<div class="section-head">
+  <h2 class="hed">How the newsrooms <em>work</em></h2>
+  <p class="dek">Who gets there first, whose copy it is, when they publish, what they change afterwards, and who owns them. Open any outlet for its full file.</p>
+  <nav class="jump" id="jump" aria-label="On this page"></nav>
+</div>
+
+<main class="page">
+
+  <article class="story s-first" id="first">
+    <div class="kicker k-yellow">First past the post &middot; Lead-lag</div>
+    <h2 class="hed" id="hed-first">Who gets there first</h2>
+    <p class="dek">On stories several outlets covered, how often each one published its own report before the median outlet. Agency copy does not count.</p>
+    <div id="rank"></div>
+    <details class="more"><summary>Every pair, head to head</summary><div class="heat scroll" id="heat"></div></details>
+    <p class="byline" id="leadmethod"></p>
+  </article>
+
+  <article class="story s-wire" id="wire">
+    <div class="kicker k-blue">Wire desk &middot; Near-duplicate detection</div>
+    <h2 class="hed" id="hed-wire">Own reporting, or agency copy?</h2>
+    <p class="dek">Share of each outlet's articles that are its own, not credited PTI, ANI or IANS copy or text matching another outlet's earlier story.</p>
+    <div id="wirebox"></div>
+    <p class="byline">Counted over articles whose text could be read. 95% Wilson intervals on hover.</p>
+  </article>
+
+  <article class="story s-clock" id="clock">
+    <div class="kicker k-blue">The newsroom clock</div>
+    <h2 class="hed" id="hed-clock">When each newsroom publishes</h2>
+    <p class="dek">Each row is an outlet, each column an hour of the day in IST; darker means more of its stories first appeared then. Sorted by how much it publishes between 10 pm and 6 am.</p>
+    <div id="clockbox" class="scroll"></div>
+  </article>
+
+  <article class="story s-copy" id="copy">
+    <div class="kicker k-pink">Copy desk</div>
+    <h2 class="hed" id="hed-copy">Who copies whom</h2>
+    <p class="dek">Text that near-duplicates an earlier article from a different outlet, with no agency credit.</p>
+    <div id="copybox"></div>
+  </article>
+
+  <article class="story s-edits" id="edits">
+    <div class="kicker k-blue">Corrections and clarifications</div>
+    <h2 class="hed" id="hed-edits">Headlines changed after publishing</h2>
+    <p class="dek">Feeds are read every four hours. When a story comes back under a new headline, both versions are kept. Spacing, case and quote marks are ignored.</p>
+    <div class="editgrid"><div id="editlist"></div><div id="editrate" class="file"></div></div>
+    <h3 class="sub">Stories that disappeared</h3>
+    <p class="dek">A sample of articles is checked again a day or two after publishing. One counts as removed only when it is clearly gone (not found, or sent to the front page) on two checks hours apart; blocked or failed checks never count.</p>
+    <div id="removed"></div>
+  </article>
+
+  <article class="story s-agenda" id="agenda">
+    <div class="kicker k-blue">Agenda fingerprints</div>
+    <h2 class="hed" id="hed-agenda">What each newsroom spends its coverage on</h2>
+    <p class="dek">Each outlet's share of stories in each frame, divided by the share across all outlets. Above 1x: it gives that kind of story more of its coverage than the field does.</p>
+    <div id="agendabox" class="scroll"></div>
+  </article>
+
+  <article class="story s-named" id="named">
+    <div class="kicker k-pink">Who gets named &middot; same stories, binomial tests</div>
+    <h2 class="hed" id="hed-named">Who each newsroom puts in its headlines</h2>
+    <p class="dek">For the stories an outlet covered, how often its headlines name each of the most-named people and parties, against the other outlets' headlines on the same stories. Pink: more than its peers; green: fewer. An outlined cell is a clear difference after correcting for the number of comparisons; the rest may be chance.</p>
+    <div id="namedbox" class="scroll"></div>
+    <p class="byline" id="namedmethod"></p>
+  </article>
+
+  <article class="story s-own" id="owners">
+    <div class="kicker k-green">Who owns the news &middot; permutation test</div>
+    <h2 class="hed" id="hed-own">Do outlets with the same owner cover the same stories?</h2>
+    <p class="dek">For each pair of sister outlets, how much of their coverage overlaps, against pairs of different-owner outlets in the same languages. Ownership is taken from each outlet's Wikipedia article, cited on its file.</p>
+    <div id="ownbox"></div>
+    <p class="byline" id="ownmethod"></p>
+  </article>
+
+  <article class="story s-dir" id="directory">
+    <div class="kicker k-pink">The directory</div>
+    <h2 class="hed">Every newsroom, with its own file</h2>
+    <div id="dirbox" class="dir"></div>
+  </article>
+</main>
+
+<footer class="colophon compact">
+  <p>Nazariya models how India's newsrooms cover the same events. It measures coverage, not truth or intent, and every estimate carries uncertainty. Data: <a href="health.html" target="_blank" rel="noopener">50 outlet feeds</a>, <a href="https://pib.gov.in" target="_blank" rel="noopener">PIB</a> press releases, <a href="https://www.wikidata.org" target="_blank" rel="noopener">Wikidata</a> names, owners from <a href="https://en.wikipedia.org" target="_blank" rel="noopener">Wikipedia</a> and populations from the <a href="https://censusindia.gov.in" target="_blank" rel="noopener">Census of India 2011</a>. <a href="methods.html" target="_blank" rel="noopener">Methods and references</a>.</p>
+  <div class="bottom">
+    <span>Built by <b>Sagnik</b></span><i>&#10022;</i>
+    <a href="https://github.com/HalcyonVector" target="_blank" rel="noopener">GitHub @HalcyonVector</a><i>&#10022;</i>
+    <a href="https://github.com/HalcyonVector/Nazariya" target="_blank" rel="noopener">Repository</a><i>&#10022;</i>
+    <a href="https://github.com/HalcyonVector/Nazariya/blob/main/LICENSE" target="_blank" rel="noopener">License</a>
+  </div>
+</footer>
+</div>
+<script src="common.js?v=8"></script>
+<script src="analysis.js?v=23"></script>
+</body>
+</html>
