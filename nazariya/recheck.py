@@ -15,7 +15,7 @@ from __future__ import annotations
 import argparse
 import asyncio
 from collections import defaultdict
-from datetime import datetime, timedelta, timezone
+from datetime import UTC, datetime, timedelta
 from urllib.parse import urlparse
 
 from sqlalchemy import select
@@ -71,7 +71,7 @@ def due(engine, now: datetime, per_run: int = PER_RUN) -> list:
 
 
 async def check(engine, now: datetime | None = None, per_run: int = PER_RUN) -> dict:
-    now = now or datetime.now(timezone.utc)
+    now = now or datetime.now(UTC)
     outs = {o["id"]: o for o in load_outlets()}
     batch = due(engine, now, per_run)
     async with make_client() as client:

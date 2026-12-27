@@ -48,6 +48,7 @@ def test_blob_roundtrip():
 
 def test_place_rule_keeps_different_states_apart():
     import numpy as np
+
     from nazariya.cluster import assign_online
 
     a = np.array([1.0, 0.0, 0.0])

@@ -18,7 +18,7 @@ from __future__ import annotations
 import argparse
 import json
 from collections import Counter
-from datetime import datetime, timedelta, timezone
+from datetime import UTC, datetime, timedelta
 
 import numpy as np
 from sqlalchemy import select
@@ -135,7 +135,7 @@ def main() -> None:
     lines = [
         "# Event clustering evaluation",
         "",
-        f"Generated {datetime.now(timezone.utc):%Y-%m-%d %H:%M UTC} by `python -m nazariya.eval.clustering`.",
+        f"Generated {datetime.now(UTC):%Y-%m-%d %H:%M UTC} by `python -m nazariya.eval.clustering`.",
         "",
         f"> **PROVISIONAL.** {len(items) - n_gold} of {len(items)} pair labels are LLM silver labels; "
         f"{n_gold} are human. Pairwise metrics only; B-cubed/AMI need the gold clustering from the final "

@@ -21,7 +21,7 @@ import argparse
 import hashlib
 import json
 import time
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 
 import numpy as np
 from sklearn.metrics import f1_score
@@ -149,7 +149,7 @@ def run_embed_lr(split) -> tuple[dict, dict]:
         prim_coef=prim.coef_.astype(np.float32),
         prim_intercept=prim.intercept_.astype(np.float32),
         prim_classes=prim.classes_,
-        version=np.array(datetime.now(timezone.utc).strftime("%Y%m%d%H%M")),
+        version=np.array(datetime.now(UTC).strftime("%Y%m%d%H%M")),
         embedding=np.array("bge-m3"),
         trained_on=np.array(f"{len(split['train'])} silver articles"),
     )
@@ -232,7 +232,7 @@ def run_transformer(key: str, split, epochs: int, batch: int, lr: float) -> tupl
     tok.save_pretrained(out_dir)
     (out_dir / "frames.json").write_text(json.dumps(list(FRAMES)), encoding="utf-8")
     # stable model version for the pipeline (file timestamps change on every CI download)
-    (out_dir / "version.txt").write_text(datetime.now(timezone.utc).strftime("%Y%m%d%H%M"), encoding="utf-8")
+    (out_dir / "version.txt").write_text(datetime.now(UTC).strftime("%Y%m%d%H%M"), encoding="utf-8")
     return score(predict(split["val"]), split["val"]), score(predict(split["ref"]), split["ref"])
 
 
@@ -263,7 +263,7 @@ def main() -> None:
     lines = [
         "# Frame classifier evaluation",
         "",
-        f"Generated {datetime.now(timezone.utc):%Y-%m-%d %H:%M UTC} by `python -m nazariya.framing.train`.",
+        f"Generated {datetime.now(UTC):%Y-%m-%d %H:%M UTC} by `python -m nazariya.framing.train`.",
         "",
         f"> **PROVISIONAL.** Trained on LLM silver labels (`{args.train_labeller}`); `val` = held-out events "
         f"labelled by the same LLM; `ref` = articles labelled by a different, stronger LLM (`{args.ref_labeller}`), "

@@ -23,7 +23,7 @@ import argparse
 import time
 from collections import Counter
 from dataclasses import dataclass, field
-from datetime import datetime, timedelta, timezone
+from datetime import UTC, datetime, timedelta
 
 import numpy as np
 from sqlalchemy import and_, bindparam, delete, insert, select, update
@@ -363,8 +363,8 @@ def assign_new(engine: Engine, now: datetime, tau: float = TAU, model: str = MOD
 
     def values(ev: EventState) -> dict:
         return {
-            "first_seen": datetime.fromtimestamp(ev.first_seen, timezone.utc),
-            "last_seen": datetime.fromtimestamp(ev.last_seen, timezone.utc),
+            "first_seen": datetime.fromtimestamp(ev.first_seen, UTC),
+            "last_seen": datetime.fromtimestamp(ev.last_seen, UTC),
             "n_articles": ev.count,
             "n_outlets": len(ev.outlets),
             "title": ev.rep_title,
@@ -434,7 +434,7 @@ def housekeeping(engine: Engine, now: datetime) -> dict:
 
 def run(tau: float = TAU, model: str = MODEL, budget_min: float | None = None, embed_only: bool = False) -> dict:
     engine = get_engine()
-    now = datetime.now(timezone.utc).replace(microsecond=0)
+    now = datetime.now(UTC).replace(microsecond=0)
     t0 = time.monotonic()
     stats = {"embedded": embed_new(engine, now, model, None if budget_min is None else budget_min * 60)}
     stats["embed_s"] = round(time.monotonic() - t0, 1)

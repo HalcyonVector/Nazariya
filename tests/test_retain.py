@@ -1,4 +1,4 @@
-from datetime import datetime, timedelta, timezone
+from datetime import UTC, datetime, timedelta
 
 import numpy as np
 from sqlalchemy import insert, select
@@ -14,12 +14,11 @@ from nazariya.db import (
     events,
     fetch_runs,
     get_engine,
-    mentions,
     outlets,
     runs,
 )
 
-NOW = datetime(2026, 11, 1, 12, tzinfo=timezone.utc)
+NOW = datetime(2026, 11, 1, 12, tzinfo=UTC)
 
 
 def days(n: float) -> datetime:

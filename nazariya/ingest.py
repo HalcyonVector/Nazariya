@@ -25,7 +25,7 @@ import time
 import unicodedata
 from collections import Counter, defaultdict
 from dataclasses import dataclass, field
-from datetime import datetime, timedelta, timezone
+from datetime import UTC, datetime, timedelta
 
 import trafilatura
 from sqlalchemy import bindparam, delete, insert, select, update
@@ -40,20 +40,22 @@ from .db import (
     insert_ignore,
     runs,
     title_edits,
-    outlets as outlets_table,
     upsert,
+)
+from .db import (
+    outlets as outlets_table,
 )
 from .net import Fetcher, make_client, user_agent_for
 from .sources import Item, fetch_source
 from .textutil import (
     agency_from_author,
     canonical_url,
-    is_live_page,
     detect_agency,
     detect_lang,
     fix_published,
     hamming,
     in_scope,
+    is_live_page,
     path_segments,
     rewrite_host,
     section_of,
@@ -434,7 +436,7 @@ async def run(args: argparse.Namespace) -> None:
     all_outlets, feeds, filters = load_outlets(), load_feeds(), load_filters()
     chosen = select_outlets(all_outlets, feeds, args.only, args.mvp, args.runner)
     engine = get_engine()
-    now = datetime.now(timezone.utc).replace(microsecond=0)
+    now = datetime.now(UTC).replace(microsecond=0)
 
     with engine.begin() as conn:
         upsert(
@@ -478,9 +480,7 @@ async def run(args: argparse.Namespace) -> None:
         **totals,
     }
     with engine.begin() as conn:
-        conn.execute(
-            update(runs).where(runs.c.id == run_id).values(finished_at=datetime.now(timezone.utc), stats=summary)
-        )
+        conn.execute(update(runs).where(runs.c.id == run_id).values(finished_at=datetime.now(UTC), stats=summary))
     print(f"\nrun {run_id}: {summary}")
 
 

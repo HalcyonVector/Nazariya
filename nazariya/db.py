@@ -11,7 +11,7 @@ import atexit
 import os
 import sys
 import time
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 
 from sqlalchemy import (
     JSON,
@@ -29,11 +29,11 @@ from sqlalchemy import (
     Table,
     Text,
     create_engine,
+    event,
     select,
     text,
 )
 from sqlalchemy.dialects import postgresql, sqlite
-from sqlalchemy import event
 from sqlalchemy.engine import Connection, Engine
 
 from .config import ROOT, load_dotenv
@@ -86,7 +86,7 @@ Index("ix_articles_discovered", articles.c.discovered_at)
 
 # Texts of articles in labelled gold sets are kept for reproducible evaluation (still never
 # exported or published); everything else expires after the ingest TEXT_TTL.
-PINNED_UNTIL = datetime(9999, 12, 31, tzinfo=timezone.utc)
+PINNED_UNTIL = datetime(9999, 12, 31, tzinfo=UTC)
 
 article_text = Table(
     "article_text",
@@ -506,4 +506,4 @@ def as_utc(dt: datetime | None) -> datetime | None:
     """SQLite returns naive datetimes; everything we store is UTC."""
     if dt is None:
         return None
-    return dt.replace(tzinfo=timezone.utc) if dt.tzinfo is None else dt.astimezone(timezone.utc)
+    return dt.replace(tzinfo=UTC) if dt.tzinfo is None else dt.astimezone(UTC)

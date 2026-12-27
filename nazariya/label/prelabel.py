@@ -26,7 +26,7 @@ import json
 import random
 import sys
 import time
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 from pathlib import Path
 
 from ..config import ROOT
@@ -106,7 +106,7 @@ def prelabel(pairs_path: Path, labeller_name: str, limit: int | None = None, onl
                 "provider": host.provider,
                 "model": host.model,
                 "prompt_version": PROMPT_VERSION,
-                "created_at": datetime.now(timezone.utc).isoformat(timespec="seconds"),
+                "created_at": datetime.now(UTC).isoformat(timespec="seconds"),
             }
             f.write(json.dumps(rec, ensure_ascii=False) + "\n")
             f.flush()

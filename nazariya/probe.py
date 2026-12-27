@@ -23,13 +23,14 @@ import json
 import statistics
 import time
 from dataclasses import asdict, dataclass, field
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 from pathlib import Path
 from urllib.parse import quote_plus, urljoin, urlparse
 
 import trafilatura
 import yaml
-from lxml import etree, html as lhtml
+from lxml import etree
+from lxml import html as lhtml
 
 from .config import ROOT, load_outlets
 from .net import Fetcher, make_client, user_agent_for
@@ -237,7 +238,7 @@ def write_report(results: list[OutletResult], path: Path) -> None:
     lines = [
         "# Feed probe report",
         "",
-        f"Generated {datetime.now(timezone.utc):%Y-%m-%d %H:%M UTC} · {ok}/{len(results)} outlets ok",
+        f"Generated {datetime.now(UTC):%Y-%m-%d %H:%M UTC} · {ok}/{len(results)} outlets ok",
         "",
         "`items_48h` = items in best source published in last 48h · `extract` = median chars of "
         f"trafilatura text over {EXTRACT_SAMPLES} newest articles (robots-allowed only) · "

@@ -25,7 +25,7 @@ from __future__ import annotations
 
 import argparse
 import time
-from datetime import datetime, timedelta, timezone
+from datetime import UTC, datetime, timedelta
 
 from sqlalchemy import delete, func, select
 from sqlalchemy.engine import Engine
@@ -81,7 +81,7 @@ def _delete_in_batches(engine: Engine, table, id_col, where, dry_run: bool) -> i
 
 def run(dry_run: bool = False, now: datetime | None = None, engine: Engine | None = None) -> dict:
     engine = engine or get_engine()
-    now = now or datetime.now(timezone.utc)
+    now = now or datetime.now(UTC)
     t0 = time.monotonic()
     out = {}
     out["articles"] = _delete_in_batches(

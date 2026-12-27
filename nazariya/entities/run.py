@@ -14,7 +14,7 @@ from __future__ import annotations
 
 import argparse
 import time
-from datetime import datetime, timedelta, timezone
+from datetime import UTC, datetime, timedelta
 
 from sqlalchemy import delete, or_, select
 
@@ -55,7 +55,7 @@ def sync_entities(engine, linker: Linker) -> int:
 def run(limit: int | None = None) -> dict:
     engine = get_engine()
     linker = Linker()
-    now = datetime.now(timezone.utc).replace(microsecond=0)
+    now = datetime.now(UTC).replace(microsecond=0)
     t0 = time.monotonic()
     n_entities = sync_entities(engine, linker)
     with engine.connect() as conn:

@@ -18,14 +18,12 @@ from __future__ import annotations
 import json
 import math
 from collections import Counter, defaultdict
-from datetime import datetime, timedelta, timezone
+from datetime import UTC, datetime, timedelta
 
-from sqlalchemy import select
+from sqlalchemy import func, select
 
 from .cluster import MODEL, TAU
 from .config import ROOT, load_outlets, runner_of
-from sqlalchemy import func
-
 from .db import (
     article_events,
     article_frames,
@@ -57,7 +55,7 @@ def iso(dt: datetime | None) -> str | None:
 
 
 def export(now: datetime | None = None) -> dict:
-    now = now or datetime.now(timezone.utc)
+    now = now or datetime.now(UTC)
     engine = get_engine()
     registry = {o["id"]: o for o in load_outlets()}
     with engine.connect() as conn:

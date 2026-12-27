@@ -1,4 +1,4 @@
-from datetime import datetime, timedelta, timezone
+from datetime import UTC, datetime, timedelta
 
 import numpy as np
 from sqlalchemy import insert, select
@@ -22,7 +22,7 @@ from nazariya.db import (
 )
 from nazariya.ingest import headline_edits
 
-NOW = datetime(2026, 11, 20, 12, tzinfo=timezone.utc)
+NOW = datetime(2026, 11, 20, 12, tzinfo=UTC)
 
 
 def test_ministry_names():
@@ -260,7 +260,7 @@ def test_weekly_edition_freezes_once_on_monday(tmp_path, monkeypatch):
 
     monkeypatch.setattr(pages, "DATA", tmp_path / "site")
     engine = get_engine(f"sqlite:///{tmp_path / 't.db'}")
-    monday = datetime(2026, 11, 30, 2, tzinfo=timezone.utc)  # 07:30 IST, a Monday
+    monday = datetime(2026, 11, 30, 2, tzinfo=UTC)  # 07:30 IST, a Monday
     out = pages.editions_step(engine, {"events": 5}, monday)
     assert out == {"editions": 1, "new": "2026-W48"}  # the week that just ended
     assert pages.editions_step(engine, {"events": 5}, monday + timedelta(hours=4))["new"] is None
@@ -292,8 +292,8 @@ def test_positions_are_rotated_onto_last_week(tmp_path):
             }
         }
 
-    week1 = Facts(datetime(2026, 11, 20, tzinfo=timezone.utc), NOW, {}, {}, {})
-    week2 = Facts(datetime(2026, 11, 27, tzinfo=timezone.utc), NOW, {}, {}, {})
+    week1 = Facts(datetime(2026, 11, 20, tzinfo=UTC), NOW, {}, {}, {})
+    week2 = Facts(datetime(2026, 11, 27, tzinfo=UTC), NOW, {}, {}, {})
     pages.record_positions(engine, week1, result(0))
     pages.record_positions(engine, week2, result(np.pi / 2))  # same map, rotated: should land back
     with engine.connect() as conn:
@@ -359,6 +359,7 @@ def test_breakout_forecast_learns_early_pickup():
 
 def test_labelling_session_scores(tmp_path, monkeypatch):
     import json
+
     from nazariya.label import session
 
     qs = [

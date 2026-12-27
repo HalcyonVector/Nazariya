@@ -14,7 +14,7 @@ import argparse
 import hashlib
 import json
 import time
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 
 import numpy as np
 from sklearn.metrics import accuracy_score, f1_score
@@ -150,7 +150,7 @@ def run_transformer(key: str, split, epochs: int, batch: int, lr: float):
     tok.save_pretrained(out_dir)
     (out_dir / "labels.json").write_text(json.dumps(list(STANCES)), encoding="utf-8")
     # stable model version for the pipeline (file timestamps change on every CI download)
-    (out_dir / "version.txt").write_text(datetime.now(timezone.utc).strftime("%Y%m%d%H%M"), encoding="utf-8")
+    (out_dir / "version.txt").write_text(datetime.now(UTC).strftime("%Y%m%d%H%M"), encoding="utf-8")
     return score(predict(split["val"]), split["val"]), score(predict(split["ref"]), split["ref"])
 
 
@@ -176,7 +176,7 @@ def main() -> None:
     lines = [
         "# Entity stance classifier evaluation",
         "",
-        f"Generated {datetime.now(timezone.utc):%Y-%m-%d %H:%M UTC} by `python -m nazariya.framing.train_stance`.",
+        f"Generated {datetime.now(UTC):%Y-%m-%d %H:%M UTC} by `python -m nazariya.framing.train_stance`.",
         "",
         f"> **PROVISIONAL.** Trained on LLM silver labels (`{args.train_labeller}`); `ref` = pairs labelled by "
         f"`{args.ref_labeller}`, never trained on. Macro-F1 is over favourable/neutral/unfavourable.",

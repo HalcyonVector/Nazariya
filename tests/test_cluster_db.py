@@ -1,4 +1,4 @@
-from datetime import datetime, timedelta, timezone
+from datetime import UTC, datetime, timedelta
 
 import numpy as np
 from sqlalchemy import insert, select
@@ -6,7 +6,7 @@ from sqlalchemy import insert, select
 from nazariya import cluster
 from nazariya.db import article_events, article_vectors, articles, events, get_engine, outlets
 
-NOW = datetime(2026, 10, 19, 12, tzinfo=timezone.utc)
+NOW = datetime(2026, 10, 19, 12, tzinfo=UTC)
 
 
 def unit(*xs):

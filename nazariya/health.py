@@ -22,7 +22,7 @@ import argparse
 import statistics
 import sys
 from collections import Counter, defaultdict
-from datetime import datetime, timedelta, timezone
+from datetime import UTC, datetime, timedelta
 
 from sqlalchemy import select
 
@@ -164,7 +164,7 @@ def main() -> None:
         help="exit 1 only if more than this share of cloud outlets is DOWN (a systemic problem)",
     )
     args = ap.parse_args()
-    now = datetime.now(timezone.utc)
+    now = datetime.now(UTC)
     rows = compute(now)
     report = render(rows, now)
     (ROOT / "reports").mkdir(exist_ok=True)

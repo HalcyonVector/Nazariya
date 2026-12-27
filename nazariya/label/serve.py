@@ -15,7 +15,7 @@ import argparse
 import json
 import threading
 import webbrowser
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 
@@ -87,7 +87,7 @@ class Store:
                 "label": label,
                 "shown_suggestion": self.suggestion(pair_id) is not None,
                 "llm_label": llm["label"] if llm else None,
-                "labelled_at": datetime.now(timezone.utc).isoformat(timespec="seconds"),
+                "labelled_at": datetime.now(UTC).isoformat(timespec="seconds"),
             }
             self.history.append(pair_id)
             self.save()

@@ -26,7 +26,7 @@ import random
 import threading
 import webbrowser
 from collections import defaultdict
-from datetime import datetime, timedelta, timezone
+from datetime import UTC, datetime
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 
@@ -187,7 +187,7 @@ def serve(port: int = 8770, open_browser: bool = True) -> None:
             body = json.loads(self.rfile.read(int(self.headers.get("Content-Length", 0))) or b"{}")
             if body.get("answer") not in ("yes", "no", "unsure") or not str(body.get("qid", "")).startswith("s2-"):
                 return self._send(400, '{"error": "bad answer"}')
-            rec = {"qid": body["qid"], "answer": body["answer"], "at": datetime.now(timezone.utc).isoformat()}
+            rec = {"qid": body["qid"], "answer": body["answer"], "at": datetime.now(UTC).isoformat()}
             with lock, ANSWERS.open("a", encoding="utf-8") as f:
                 f.write(json.dumps(rec) + "\n")
             self._send(200, '{"ok": true}')

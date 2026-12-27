@@ -18,7 +18,7 @@ from __future__ import annotations
 
 import argparse
 from collections import Counter, defaultdict
-from datetime import datetime, timedelta, timezone
+from datetime import UTC, datetime, timedelta
 
 import yaml
 from sqlalchemy import select
@@ -37,7 +37,7 @@ PERSON_TYPES = ("person", "foreign_person")
 
 
 def corpus(days: int, limit: int) -> list[str]:
-    since = datetime.now(timezone.utc) - timedelta(days=days)
+    since = datetime.now(UTC) - timedelta(days=days)
     with get_engine().connect() as conn:
         rows = conn.execute(
             select(articles.c.title, articles.c.summary, article_text.c.text)

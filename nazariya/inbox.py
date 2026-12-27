@@ -19,7 +19,7 @@ import argparse
 import base64
 import gzip
 import json
-from datetime import datetime, timedelta, timezone
+from datetime import UTC, datetime, timedelta
 from pathlib import Path
 
 from sqlalchemy import select
@@ -49,7 +49,7 @@ def _dec(row: dict, keys) -> dict:
 
 
 def export(engine: Engine, path: Path, days: float = 3, now: datetime | None = None) -> int:
-    now = now or datetime.now(timezone.utc)
+    now = now or datetime.now(UTC)
     since = now - timedelta(days=days)
     n = 0
     with engine.connect() as conn, gzip.open(path, "wt", encoding="utf-8") as out:
@@ -85,7 +85,7 @@ def export(engine: Engine, path: Path, days: float = 3, now: datetime | None = N
 
 
 def import_(engine: Engine, path: Path, now: datetime | None = None) -> dict:
-    now = now or datetime.now(timezone.utc)
+    now = now or datetime.now(UTC)
     outs, recs = [], []
     with gzip.open(path, "rt", encoding="utf-8") as f:
         for line in f:

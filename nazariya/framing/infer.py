@@ -14,7 +14,7 @@ from __future__ import annotations
 
 import argparse
 import time
-from datetime import datetime, timedelta, timezone
+from datetime import UTC, datetime, timedelta
 
 import numpy as np
 from sqlalchemy import or_, select
@@ -47,7 +47,7 @@ class FrameModel:
 def run(limit: int | None = None) -> dict:
     engine = get_engine()
     model = FrameModel()
-    now = datetime.now(timezone.utc).replace(microsecond=0)
+    now = datetime.now(UTC).replace(microsecond=0)
     t0 = time.monotonic()
     with engine.connect() as conn:
         rows = conn.execute(

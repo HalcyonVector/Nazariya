@@ -6,7 +6,7 @@ import html
 import re
 from calendar import timegm
 from dataclasses import dataclass, field
-from datetime import datetime, timedelta, timezone
+from datetime import UTC, datetime, timedelta, timezone
 
 import feedparser
 from lxml import etree
@@ -56,7 +56,7 @@ def parse_datetime(value: str | None) -> datetime | None:
         return None
     if dt.tzinfo is None:
         dt = dt.replace(tzinfo=IST)
-    return dt.astimezone(timezone.utc)
+    return dt.astimezone(UTC)
 
 
 def clean_text(value: str | None, limit: int = 500) -> str:
@@ -83,7 +83,7 @@ def parse_feed(content: bytes, kind: str) -> list[Item]:
             Item(
                 url=link,
                 title=title,
-                published=datetime.fromtimestamp(timegm(t), timezone.utc) if t else None,
+                published=datetime.fromtimestamp(timegm(t), UTC) if t else None,
                 summary="" if kind == "gnews" else clean_text(e.get("summary")),
             )
         )
@@ -144,7 +144,7 @@ def pick_child_sitemap(root: etree._Element) -> str | None:
     ]
     if not preferred:
         return None
-    epoch = datetime.min.replace(tzinfo=timezone.utc)
+    epoch = datetime.min.replace(tzinfo=UTC)
     dated = [c for c in preferred if c[1]]
     return max(dated, key=lambda c: c[1] or epoch)[0] if dated else preferred[0][0]
 

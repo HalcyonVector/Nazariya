@@ -3,8 +3,7 @@
 from __future__ import annotations
 
 from dataclasses import dataclass, field
-from datetime import datetime, timedelta, timezone
-from pathlib import Path
+from datetime import UTC, datetime, timedelta
 
 import yaml
 from sqlalchemy import select
@@ -13,10 +12,9 @@ from sqlalchemy.engine import Engine
 from ..config import CONFIG
 from ..db import as_utc, copies, coverage, entities, event_facts, outlets, releases, removals, title_edits
 
-
 # Runs whose "edits" were our own change, not the newsroom's. On 23 Nov 2026 the sitemap reader
 # stopped taking image captions for headlines; the next run logged 292 Mathrubhumi captions as edited.
-OWN_FIX_RUNS = {("mathrubhumi", datetime(2026, 11, 24, 2, 57, tzinfo=timezone.utc))}
+OWN_FIX_RUNS = {("mathrubhumi", datetime(2026, 11, 24, 2, 57, tzinfo=UTC))}
 
 
 def is_own_fix(edit: dict) -> bool:
@@ -73,7 +71,7 @@ def load_states() -> list[dict]:
 def load(engine: Engine, days: float = 28, now: datetime | None = None) -> Facts:
     """Facts for events that started in the last `days` days, news outlets only (the PIB and ANI
     reference feeds are kept as event features, not as outlets)."""
-    now = now or datetime.now(timezone.utc)
+    now = now or datetime.now(UTC)
     since = now - timedelta(days=days)
     with engine.connect() as conn:
         outs = {

@@ -1,4 +1,4 @@
-from datetime import datetime, timedelta, timezone
+from datetime import UTC, datetime, timedelta
 
 from nazariya.textutil import (
     canonical_url,
@@ -14,7 +14,7 @@ from nazariya.textutil import (
     tokens,
 )
 
-NOW = datetime(2026, 10, 18, 12, 0, tzinfo=timezone.utc)
+NOW = datetime(2026, 10, 18, 12, 0, tzinfo=UTC)
 
 
 def test_canonical_url_strips_tracking_and_amp():
@@ -149,11 +149,12 @@ def test_live_pages_and_edit_kinds():
 
 
 def test_own_title_fixes_are_not_edits():
-    from datetime import datetime, timezone
+    from datetime import datetime
+
     from nazariya.analytics.data import is_own_fix
 
-    run = datetime(2026, 11, 24, 2, 57, 12, tzinfo=timezone.utc)
-    later = datetime(2026, 12, 6, 13, 40, tzinfo=timezone.utc)
+    run = datetime(2026, 11, 24, 2, 57, 12, tzinfo=UTC)
+    later = datetime(2026, 12, 6, 13, 40, tzinfo=UTC)
     assert is_own_fix({"outlet_id": "mathrubhumi", "seen_at": run, "old_title": "police"})
     assert is_own_fix({"outlet_id": "mathrubhumi", "seen_at": later, "old_title": "Aqui.jpg"})
     assert not is_own_fix({"outlet_id": "mathrubhumi", "seen_at": later, "old_title": "A real headline"})
@@ -170,6 +171,7 @@ def test_marathi_keeps_its_language():
 
 def test_sitemap_title_skips_image_titles():
     from lxml import etree
+
     from nazariya.sources import parse_sitemap_urls
 
     xml = b"""<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9" xmlns:news="http://www.google.com/schemas/sitemap-news/0.9" xmlns:image="http://www.google.com/schemas/sitemap-image/1.1">

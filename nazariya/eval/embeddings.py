@@ -18,7 +18,7 @@ from __future__ import annotations
 import argparse
 import json
 import time
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 
 import numpy as np
 from sklearn.metrics import precision_recall_curve, roc_auc_score
@@ -116,7 +116,7 @@ def write_report(results: list[dict], items: list[dict]) -> None:
     lines = [
         "# Embedding model comparison (event pairs)",
         "",
-        f"Generated {datetime.now(timezone.utc):%Y-%m-%d %H:%M UTC} by `python -m nazariya.eval.embeddings`.",
+        f"Generated {datetime.now(UTC):%Y-%m-%d %H:%M UTC} by `python -m nazariya.eval.embeddings`.",
         "",
         "> **PROVISIONAL.** "
         + (

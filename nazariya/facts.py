@@ -22,12 +22,13 @@ import argparse
 import re
 import time
 from collections import Counter, defaultdict
-from datetime import datetime, timedelta, timezone
+from datetime import UTC, datetime, timedelta
 
 import numpy as np
 from sqlalchemy import delete, select
 from sqlalchemy.engine import Engine
 
+from .config import CONFIG
 from .db import (
     article_events,
     article_frames,
@@ -47,7 +48,6 @@ from .db import (
     releases,
     upsert,
 )
-from .config import CONFIG
 
 REFRESH_DAYS = 4  # events active this recently are recomputed; older rows are final
 DATELINE_RE = re.compile(r"^\W{0,3}(new delhi|नई दिल्ली)\b", re.I)
@@ -98,7 +98,7 @@ def _vec(b: bytes) -> np.ndarray:
 
 def run(engine: Engine | None = None, days: float = REFRESH_DAYS, now: datetime | None = None) -> dict:
     engine = engine or get_engine()
-    now = now or datetime.now(timezone.utc)
+    now = now or datetime.now(UTC)
     t0 = time.monotonic()
     with engine.connect() as conn:
         evs = conn.execute(select(events).where(events.c.last_seen >= now - timedelta(days=days))).mappings().all()

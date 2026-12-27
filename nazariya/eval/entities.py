@@ -18,7 +18,7 @@ import argparse
 import json
 import random
 from collections import Counter
-from datetime import datetime, timedelta, timezone
+from datetime import UTC, datetime, timedelta
 
 from sqlalchemy import select
 
@@ -41,7 +41,7 @@ Respond with JSON only: {"verdicts": {"<id>": true|false, ...}, "missed": ["<nam
 
 
 def sample(n: int, seed: int) -> list:
-    since = datetime.now(timezone.utc) - timedelta(days=7)
+    since = datetime.now(UTC) - timedelta(days=7)
     with get_engine().connect() as conn:
         rows = conn.execute(
             select(articles.c.id, articles.c.lang, articles.c.title, article_text.c.text)
@@ -129,7 +129,7 @@ def main() -> None:
     lines = [
         "# Entity linking evaluation",
         "",
-        f"Generated {datetime.now(timezone.utc):%Y-%m-%d %H:%M UTC} by `python -m nazariya.eval.entities` "
+        f"Generated {datetime.now(UTC):%Y-%m-%d %H:%M UTC} by `python -m nazariya.eval.entities` "
         f"· judge: `{args.labeller}` ({', '.join(f'{h.provider}/{h.model}' for h in judge.hosts)}) · "
         f"{done} articles · linker version `{linker.version}`.",
         "",

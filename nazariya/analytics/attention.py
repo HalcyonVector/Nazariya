@@ -149,7 +149,7 @@ def attention(f: Facts) -> dict:
     exp = m.predict(X)
     pop_total = sum(s["population"] for s in states)
     rows = []
-    for s, e, yy, x in zip(states, exp, y, X):
+    for s, e, yy, _x in zip(states, exp, y, X):
         rows.append(
             {
                 "qid": s["qid"],

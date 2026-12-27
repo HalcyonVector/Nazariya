@@ -10,7 +10,7 @@ import argparse
 import json
 import time
 import traceback
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 
 from ..config import ROOT
 from ..db import get_engine
@@ -127,7 +127,7 @@ def run(days: float = WINDOW_DAYS) -> dict:
     engine = get_engine()
     f = load(engine, days)
     result = {
-        "generated_at": datetime.now(timezone.utc).isoformat(),
+        "generated_at": datetime.now(UTC).isoformat(),
         "window_days": days,
         "since": f.since.isoformat(),
         "events": len(f.events),

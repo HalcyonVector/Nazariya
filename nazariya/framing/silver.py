@@ -22,7 +22,7 @@ import random
 import sys
 import time
 from collections import Counter, defaultdict
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 
 from sqlalchemy import select
 
@@ -193,7 +193,7 @@ def label(labeller_name: str, limit: int | None) -> None:
                         "provider": host.provider,
                         "model": host.model,
                         "prompt_version": PROMPT_VERSION,
-                        "created_at": datetime.now(timezone.utc).isoformat(timespec="seconds"),
+                        "created_at": datetime.now(UTC).isoformat(timespec="seconds"),
                     },
                     ensure_ascii=False,
                 )
