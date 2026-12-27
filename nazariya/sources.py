@@ -97,7 +97,11 @@ def sitemap_title(u: etree._Element) -> str:
     """The news headline of a sitemap entry: <news:title> first, else any <title> that is not an
     image's (image sitemaps attach titles to pictures, often just the file name)."""
     news = u.find(".//{*}news/{*}title")
-    cands = [news] if news is not None else [t for t in u.iter("{*}title") if etree.QName(t.getparent()).localname != "image"]
+    cands = (
+        [news]
+        if news is not None
+        else [t for t in u.iter("{*}title") if etree.QName(t.getparent()).localname != "image"]
+    )
     for t in cands:
         text = clean_text(t.text or "", 1000)
         if text and not IMAGE_NAME.search(text):

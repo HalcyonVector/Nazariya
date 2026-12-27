@@ -49,12 +49,16 @@ def unload() -> None:
         pass
 
 
-def embed(key: str, texts: list[str], batch_size: int = 32, progress: bool = False,
-          device: str | None = None) -> np.ndarray:
+def embed(
+    key: str, texts: list[str], batch_size: int = 32, progress: bool = False, device: str | None = None
+) -> np.ndarray:
     """L2-normalised float32 embeddings, so cosine similarity is a dot product."""
     prefix = MODELS[key][1]
     vecs = load(key, device).encode(
-        [prefix + t for t in texts], batch_size=batch_size, normalize_embeddings=True,
-        convert_to_numpy=True, show_progress_bar=progress,
+        [prefix + t for t in texts],
+        batch_size=batch_size,
+        normalize_embeddings=True,
+        convert_to_numpy=True,
+        show_progress_bar=progress,
     )
     return vecs.astype(np.float32)

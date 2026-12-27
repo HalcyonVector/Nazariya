@@ -26,15 +26,27 @@ def sibling(pairs_path: Path, suffix: str) -> Path:
 def load_docs(ids: set[int]) -> dict[int, dict]:
     with get_engine().connect() as conn:
         rows = conn.execute(
-            select(articles.c.id, articles.c.title, articles.c.url, articles.c.lang,
-                   articles.c.published_at, outlets.c.name, article_text.c.text)
+            select(
+                articles.c.id,
+                articles.c.title,
+                articles.c.url,
+                articles.c.lang,
+                articles.c.published_at,
+                outlets.c.name,
+                article_text.c.text,
+            )
             .join(outlets, outlets.c.id == articles.c.outlet_id)
             .outerjoin(article_text, article_text.c.article_id == articles.c.id)
             .where(articles.c.id.in_(ids))
         ).all()
     return {
-        r.id: {"title": r.title, "url": r.url, "lang": r.lang, "outlet": r.name,
-               "published": as_utc(r.published_at).strftime("%d %b %Y, %H:%M UTC"),
-               "excerpt": (r.text or "")[:EXCERPT_CHARS]}
+        r.id: {
+            "title": r.title,
+            "url": r.url,
+            "lang": r.lang,
+            "outlet": r.name,
+            "published": as_utc(r.published_at).strftime("%d %b %Y, %H:%M UTC"),
+            "excerpt": (r.text or "")[:EXCERPT_CHARS],
+        }
         for r in rows
     }

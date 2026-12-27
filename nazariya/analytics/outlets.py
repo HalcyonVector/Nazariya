@@ -13,8 +13,8 @@ from scipy.linalg import orthogonal_procrustes
 
 from .data import Facts, load_owners
 
-MIN_EVENT_OUTLETS = 3     # events shared by fewer outlets say little about similarity
-MIN_PAIR_EVENTS = 15      # pairs of outlets with fewer shared events get no lead-lag cell
+MIN_EVENT_OUTLETS = 3  # events shared by fewer outlets say little about similarity
+MIN_PAIR_EVENTS = 15  # pairs of outlets with fewer shared events get no lead-lag cell
 BOOTSTRAP = 40
 RNG = np.random.default_rng(7)
 
@@ -31,6 +31,7 @@ def wilson(k: int, n: int, z: float = 1.96) -> tuple[float, float]:
 
 # ---------------------------------------------------------------- outlet map
 
+
 def _ca(X: np.ndarray, k: int):
     """Correspondence analysis of a non-negative matrix: row and column principal coordinates and
     the share of inertia per dimension."""
@@ -40,7 +41,7 @@ def _ca(X: np.ndarray, k: int):
     U, s, Vt = np.linalg.svd(S, full_matrices=False)
     rows = (U[:, :k] * s[:k]) / np.sqrt(r)[:, None]
     cols = (Vt[:k].T * s[:k]) / np.sqrt(c)[:, None]
-    inertia = s ** 2
+    inertia = s**2
     return rows, cols, inertia[:k] / inertia.sum()
 
 
@@ -86,18 +87,36 @@ def outlet_map(f: Facts) -> dict:
     points = []
     for i, o in enumerate(ids):
         nb = [ids[j] for j in np.argsort(dist[i]) if j != i][:3]
-        points.append({
-            "id": o, "name": f.outlets[o].name, "lang": f.outlets[o].lang, "group": f.outlets[o].group,
-            "x": round(float(rows[i, 0]), 4), "y": round(float(rows[i, 1]), 4),
-            "sx": round(float(spread[i, 0]), 4), "sy": round(float(spread[i, 1]), 4),
-            "cluster": int(labels[i]), "events": int(X[i].sum()),
-            "neighbours": [{"id": n, "name": f.outlets[n].name, "d": round(float(dist[i, ids.index(n)]), 3)} for n in nb],
-        })
-    return {"ready": True, "events": len(evs), "outlets": len(ids), "bootstrap": len(boots),
-            "inertia": [round(float(x), 3) for x in share[:2]], "axes": [poles(0), poles(1)], "points": points}
+        points.append(
+            {
+                "id": o,
+                "name": f.outlets[o].name,
+                "lang": f.outlets[o].lang,
+                "group": f.outlets[o].group,
+                "x": round(float(rows[i, 0]), 4),
+                "y": round(float(rows[i, 1]), 4),
+                "sx": round(float(spread[i, 0]), 4),
+                "sy": round(float(spread[i, 1]), 4),
+                "cluster": int(labels[i]),
+                "events": int(X[i].sum()),
+                "neighbours": [
+                    {"id": n, "name": f.outlets[n].name, "d": round(float(dist[i, ids.index(n)]), 3)} for n in nb
+                ],
+            }
+        )
+    return {
+        "ready": True,
+        "events": len(evs),
+        "outlets": len(ids),
+        "bootstrap": len(boots),
+        "inertia": [round(float(x), 3) for x in share[:2]],
+        "axes": [poles(0), poles(1)],
+        "points": points,
+    }
 
 
 # ---------------------------------------------------------------- lead-lag
+
 
 def lead_lag(f: Facts) -> dict:
     """Who publishes first on events several outlets covered. Only an outlet's own (non-wire) dated
@@ -107,8 +126,11 @@ def lead_lag(f: Facts) -> dict:
     ahead, total = Counter(), Counter()
     n_ev = 0
     for e in f.events.values():
-        times = {o: c["first_own_at"] for o, c in f.cov[e["event_id"]].items()
-                 if c["first_own_at"] is not None and o not in excluded}
+        times = {
+            o: c["first_own_at"]
+            for o, c in f.cov[e["event_id"]].items()
+            if c["first_own_at"] is not None and o not in excluded
+        }
         if len(times) < MIN_EVENT_OUTLETS:
             continue
         n_ev += 1
@@ -118,25 +140,54 @@ def lead_lag(f: Facts) -> dict:
             ahead[o] += t.timestamp() < med
         items = sorted(times.items())
         for i, (a, ta) in enumerate(items):
-            for b, tb in items[i + 1:]:
+            for b, tb in items[i + 1 :]:
                 pair[(a, b)].append((tb - ta).total_seconds() / 60)  # positive: a first
     ids = sorted(o for o in total if total[o] >= MIN_PAIR_EVENTS)
     cells = []
     for (a, b), ds in pair.items():
         if a in ids and b in ids and len(ds) >= MIN_PAIR_EVENTS:
             m = median(ds)
-            cells.append({"row": a, "col": b, "minutes": round(m), "n": len(ds),
-                          "share_first": round(sum(d > 0 for d in ds) / len(ds), 3)})
-            cells.append({"row": b, "col": a, "minutes": -round(m), "n": len(ds),
-                          "share_first": round(sum(d < 0 for d in ds) / len(ds), 3)})
+            cells.append(
+                {
+                    "row": a,
+                    "col": b,
+                    "minutes": round(m),
+                    "n": len(ds),
+                    "share_first": round(sum(d > 0 for d in ds) / len(ds), 3),
+                }
+            )
+            cells.append(
+                {
+                    "row": b,
+                    "col": a,
+                    "minutes": -round(m),
+                    "n": len(ds),
+                    "share_first": round(sum(d < 0 for d in ds) / len(ds), 3),
+                }
+            )
     rank = []
     for o in ids:
         lo, hi = wilson(ahead[o], total[o])
-        rank.append({"id": o, "name": f.outlets[o].name, "group": f.outlets[o].group,
-                     "score": round(ahead[o] / total[o], 3), "lo": round(lo, 3), "hi": round(hi, 3), "n": total[o]})
+        rank.append(
+            {
+                "id": o,
+                "name": f.outlets[o].name,
+                "group": f.outlets[o].group,
+                "score": round(ahead[o] / total[o], 3),
+                "lo": round(lo, 3),
+                "hi": round(hi, 3),
+                "n": total[o],
+            }
+        )
     rank.sort(key=lambda r: -r["score"])
-    return {"ready": n_ev >= 30 and len(ids) >= 4, "events": n_ev, "outlets": ids, "cells": cells, "rank": rank,
-            "excluded": [{"id": o, "name": f.outlets[o].name} for o in sorted(excluded)]}
+    return {
+        "ready": n_ev >= 30 and len(ids) >= 4,
+        "events": n_ev,
+        "outlets": ids,
+        "cells": cells,
+        "rank": rank,
+        "excluded": [{"id": o, "name": f.outlets[o].name} for o in sorted(excluded)],
+    }
 
 
 def _undated_outlets(f: Facts) -> set[str]:
@@ -146,11 +197,15 @@ def _undated_outlets(f: Facts) -> set[str]:
         if c["first_own_at"] is not None:
             n[c["outlet_id"]] += 1
             t = c["first_own_at"]
-            midnight[c["outlet_id"]] += (t.hour, t.minute, t.second) in ((0, 0, 0), (18, 30, 0))  # 00:00 IST = 18:30 UTC
+            midnight[c["outlet_id"]] += (t.hour, t.minute, t.second) in (
+                (0, 0, 0),
+                (18, 30, 0),
+            )  # 00:00 IST = 18:30 UTC
     return {o for o in n if n[o] >= 20 and midnight[o] / n[o] > 0.5}
 
 
 # ---------------------------------------------------------------- wire dependence and copying
+
 
 def wire(f: Facts) -> dict:
     # agency bylines and copied text can only be detected in articles whose text was extracted, so
@@ -168,9 +223,18 @@ def wire(f: Facts) -> dict:
         if arts[o] < 50:
             continue
         lo, hi = wilson(arts[o] - wired[o], arts[o])
-        rows.append({"id": o, "name": f.outlets[o].name, "group": f.outlets[o].group, "articles": arts[o],
-                     "own": round(1 - wired[o] / arts[o], 3), "lo": round(lo, 3), "hi": round(hi, 3),
-                     "sources": dict(by_agency[o].most_common(5))})
+        rows.append(
+            {
+                "id": o,
+                "name": f.outlets[o].name,
+                "group": f.outlets[o].group,
+                "articles": arts[o],
+                "own": round(1 - wired[o] / arts[o], 3),
+                "lo": round(lo, 3),
+                "hi": round(hi, 3),
+                "sources": dict(by_agency[o].most_common(5)),
+            }
+        )
     rows.sort(key=lambda r: -r["own"])
     return {"ready": len(rows) >= 4, "rows": rows}
 
@@ -178,17 +242,26 @@ def wire(f: Facts) -> dict:
 def copy_network(f: Facts) -> dict:
     """Outlet-to-outlet copying that is not credited agency copy: the later article's text is a
     near-duplicate (SimHash) of an earlier article from another outlet."""
-    edges = Counter((c["source_outlet_id"], c["outlet_id"]) for c in f.copies
-                    if not c["agency"] and c["source_outlet_id"] in f.outlets and c["outlet_id"] in f.outlets)
+    edges = Counter(
+        (c["source_outlet_id"], c["outlet_id"])
+        for c in f.copies
+        if not c["agency"] and c["source_outlet_id"] in f.outlets and c["outlet_id"] in f.outlets
+    )
     vol = Counter()
     for ev in f.cov.values():
         for o, c in ev.items():
             vol[o] += c["n_articles"]
-    out = [{"source": s, "target": t, "n": n, "share_of_target": round(n / vol[t], 4) if vol[t] else None}
-           for (s, t), n in edges.most_common() if n >= 3]
+    out = [
+        {"source": s, "target": t, "n": n, "share_of_target": round(n / vol[t], 4) if vol[t] else None}
+        for (s, t), n in edges.most_common()
+        if n >= 3
+    ]
     nodes = sorted({e["source"] for e in out} | {e["target"] for e in out})
-    return {"ready": bool(out), "edges": out,
-            "nodes": [{"id": o, "name": f.outlets[o].name, "group": f.outlets[o].group, "articles": vol[o]} for o in nodes]}
+    return {
+        "ready": bool(out),
+        "edges": out,
+        "nodes": [{"id": o, "name": f.outlets[o].name, "group": f.outlets[o].group, "articles": vol[o]} for o in nodes],
+    }
 
 
 RELEASE_MATURE_H = 48  # a release gets two days to be picked up before it is judged
@@ -197,11 +270,17 @@ RELEASE_MATURE_H = 48  # a release gets two days to be picked up before it is ju
 def release_pickup(f: Facts) -> dict:
     """Government press releases (PIB) and how many news outlets covered the event each one landed
     in. Judged only once a release is RELEASE_MATURE_H hours old."""
-    mature = [r for r in f.releases if r["published_at"] and (f.now - r["published_at"]).total_seconds() >= RELEASE_MATURE_H * 3600]
+    mature = [
+        r
+        for r in f.releases
+        if r["published_at"] and (f.now - r["published_at"]).total_seconds() >= RELEASE_MATURE_H * 3600
+    ]
     if len(mature) < 30:
         return {"ready": False, "reason": f"{len(mature)} releases are old enough to judge so far; this needs 30"}
+
     def outlets_for(r):
         return len(f.cov.get(r["event_id"], {})) if r["event_id"] is not None else 0
+
     by = defaultdict(list)
     for r in mature:
         by[r["ministry"] or "Not stated"].append(outlets_for(r))
@@ -209,15 +288,34 @@ def release_pickup(f: Facts) -> dict:
     for m, ns in by.items():
         k = sum(n > 0 for n in ns)
         lo, hi = wilson(k, len(ns))
-        rows.append({"ministry": m, "releases": len(ns), "reported": round(k / len(ns), 3), "lo": round(lo, 3), "hi": round(hi, 3),
-                     "mean_outlets": round(sum(ns) / len(ns), 2)})
+        rows.append(
+            {
+                "ministry": m,
+                "releases": len(ns),
+                "reported": round(k / len(ns), 3),
+                "lo": round(lo, 3),
+                "hi": round(hi, 3),
+                "mean_outlets": round(sum(ns) / len(ns), 2),
+            }
+        )
     rows.sort(key=lambda r: (r["reported"], -r["releases"]))
     unreported = sorted((r for r in mature if outlets_for(r) == 0), key=lambda r: r["published_at"], reverse=True)
     total_k = sum(outlets_for(r) > 0 for r in mature)
-    return {"ready": True, "releases": len(mature), "reported_share": round(total_k / len(mature), 3),
-            "ministries": rows,
-            "unreported": [{"title": r["title"], "url": r["url"], "ministry": r["ministry"] or "Not stated",
-                            "published_at": r["published_at"].isoformat()} for r in unreported[:20]]}
+    return {
+        "ready": True,
+        "releases": len(mature),
+        "reported_share": round(total_k / len(mature), 3),
+        "ministries": rows,
+        "unreported": [
+            {
+                "title": r["title"],
+                "url": r["url"],
+                "ministry": r["ministry"] or "Not stated",
+                "published_at": r["published_at"].isoformat(),
+            }
+            for r in unreported[:20]
+        ],
+    }
 
 
 IST_HOURS = 5.5
@@ -246,13 +344,26 @@ def newsroom_clock(f: Facts) -> dict:
             continue
         night = sum(hs[h] for h in list(range(22, 24)) + list(range(0, 6)))
         peak = max(range(24), key=lambda h: hs[h])
-        rows.append({"id": o, "name": f.outlets[o].name, "group": f.outlets[o].group, "n": n, "hours": hs,
-                     "night": round(night / n, 3), "peak": peak})
+        rows.append(
+            {
+                "id": o,
+                "name": f.outlets[o].name,
+                "group": f.outlets[o].group,
+                "n": n,
+                "hours": hs,
+                "night": round(night / n, 3),
+                "peak": peak,
+            }
+        )
     if len(rows) < 5:
         return {"ready": False, "reason": "Too few timed stories per outlet yet"}
     rows.sort(key=lambda r: -r["night"])
-    return {"ready": True, "outlets": rows, "excluded": [f.outlets[o].name for o in sorted(skip)],
-            "partial": sorted(partial)}
+    return {
+        "ready": True,
+        "outlets": rows,
+        "excluded": [f.outlets[o].name for o in sorted(skip)],
+        "partial": sorted(partial),
+    }
 
 
 OWNER_PERMUTATIONS = 2000
@@ -278,7 +389,7 @@ def ownership(f: Facts) -> dict:
     group = {o: (owners.get(o) or {}).get("group") for o in ids}
     jac = {}
     for i, a in enumerate(ids):
-        for b in ids[i + 1:]:
+        for b in ids[i + 1 :]:
             u = len(sets[a] | sets[b])
             jac[(a, b)] = len(sets[a] & sets[b]) / u if u else 0.0
     combo = lambda a, b: tuple(sorted((lang[a], lang[b])))
@@ -318,12 +429,32 @@ def ownership(f: Facts) -> dict:
     observed, same = stat(group)  # restore base for the per-group table
     groups = defaultdict(list)
     for a, b, v in same:
-        groups[group[a]].append({"a": a, "b": b, "a_name": f.outlets[a].name, "b_name": f.outlets[b].name,
-                                 "similarity": round(v, 3), "baseline": round(float(np.mean(base[combo(a, b)])), 3)})
-    return {"ready": True, "outlets": len(ids), "excess": round(observed, 4), "p_value": round(p, 4),
-            "permutations": len(null), "groups": [{"group": g, "pairs": ps} for g, ps in sorted(groups.items())],
-            "owners": {o: {"owner": (owners.get(o) or {}).get("owner"), "group": (owners.get(o) or {}).get("group"),
-                           "source": (owners.get(o) or {}).get("source")} for o in f.outlets}}
+        groups[group[a]].append(
+            {
+                "a": a,
+                "b": b,
+                "a_name": f.outlets[a].name,
+                "b_name": f.outlets[b].name,
+                "similarity": round(v, 3),
+                "baseline": round(float(np.mean(base[combo(a, b)])), 3),
+            }
+        )
+    return {
+        "ready": True,
+        "outlets": len(ids),
+        "excess": round(observed, 4),
+        "p_value": round(p, 4),
+        "permutations": len(null),
+        "groups": [{"group": g, "pairs": ps} for g, ps in sorted(groups.items())],
+        "owners": {
+            o: {
+                "owner": (owners.get(o) or {}).get("owner"),
+                "group": (owners.get(o) or {}).get("group"),
+                "source": (owners.get(o) or {}).get("source"),
+            }
+            for o in f.outlets
+        },
+    }
 
 
 def removed_stories(f: Facts) -> dict:
@@ -340,20 +471,46 @@ def removed_stories(f: Facts) -> dict:
     for o, n in checked.items():
         if n >= 20:
             lo, hi = wilson(gone[o], n)
-            rows.append({"id": o, "name": f.outlets[o].name, "checked": n, "removed": gone[o],
-                         "rate": round(gone[o] / n, 4), "lo": round(lo, 4), "hi": round(hi, 4)})
+            rows.append(
+                {
+                    "id": o,
+                    "name": f.outlets[o].name,
+                    "checked": n,
+                    "removed": gone[o],
+                    "rate": round(gone[o] / n, 4),
+                    "lo": round(lo, 4),
+                    "hi": round(hi, 4),
+                }
+            )
     rows.sort(key=lambda r: -r["rate"])
-    recent = sorted((r for r in f.rechecks if r["confirmed_at"] and r["outlet_id"] in f.outlets),
-                    key=lambda r: r["confirmed_at"], reverse=True)[:20]
-    return {"ready": True, "checked": total, "removed": sum(gone.values()), "by_outlet": rows,
-            "recent": [{"outlet": f.outlets[r["outlet_id"]].name, "outlet_id": r["outlet_id"], "title": r["title"],
-                        "url": r["url"], "status": r["status"], "published_at": r["published_at"].isoformat() if r["published_at"] else None,
-                        "gone_by": r["first_gone_at"].isoformat()} for r in recent]}
+    recent = sorted(
+        (r for r in f.rechecks if r["confirmed_at"] and r["outlet_id"] in f.outlets),
+        key=lambda r: r["confirmed_at"],
+        reverse=True,
+    )[:20]
+    return {
+        "ready": True,
+        "checked": total,
+        "removed": sum(gone.values()),
+        "by_outlet": rows,
+        "recent": [
+            {
+                "outlet": f.outlets[r["outlet_id"]].name,
+                "outlet_id": r["outlet_id"],
+                "title": r["title"],
+                "url": r["url"],
+                "status": r["status"],
+                "published_at": r["published_at"].isoformat() if r["published_at"] else None,
+                "gone_by": r["first_gone_at"].isoformat(),
+            }
+            for r in recent
+        ],
+    }
 
 
-NAMED_TOP = 8           # most-named people and parties compared
+NAMED_TOP = 8  # most-named people and parties compared
 NAMED_MIN_EXPECTED = 5  # a cell is shown only if the peers' rate predicts 5+ mentions
-NAMED_FDR = 0.05        # false-discovery rate across all cells (Benjamini-Hochberg)
+NAMED_FDR = 0.05  # false-discovery rate across all cells (Benjamini-Hochberg)
 # languages whose people and parties the entity linker knows; others would look as if they named nobody
 NAMED_LANGS = {"en", "hi"}
 
@@ -362,6 +519,7 @@ def _slug_headlines(f: Facts) -> set[str]:
     """Outlets whose headlines are mostly rebuilt from URL slugs ("Bjp names candidate ..."), where
     names such as "BJP" cannot be recognised; comparing them would measure the feed, not the newsroom."""
     from ..textutil import title_from_url
+
     slug, n = Counter(), Counter()
     for ev in f.cov.values():
         for o, c in ev.items():
@@ -383,6 +541,7 @@ def who_named(f: Facts) -> dict:
     test), with the false-discovery rate controlled across every outlet-name pair. Outlets whose
     headlines come from URL slugs are left out."""
     from scipy.stats import binomtest
+
     slug = _slug_headlines(f)
     by_event = defaultdict(list)
     for eid, e in f.events.items():
@@ -391,8 +550,12 @@ def who_named(f: Facts) -> dict:
         for o, c in f.cov[eid].items():
             # one headline per outlet per story: an outlet that ran several articles on a story would
             # collect more names just by having more headlines, and inflate everyone else's baseline
-            if (o not in slug and c.get("names") is not None and f.outlets[o].lang in NAMED_LANGS
-                    and c.get("n_articles") == 1):
+            if (
+                o not in slug
+                and c.get("names") is not None
+                and f.outlets[o].lang in NAMED_LANGS
+                and c.get("n_articles") == 1
+            ):
                 by_event[eid].append((o, set(c["names"])))
     by_event = {k: v for k, v in by_event.items() if len(v) >= 2}
     count = Counter(q for v in by_event.values() for _, ns in v for q in ns)
@@ -420,10 +583,21 @@ def who_named(f: Facts) -> dict:
                 continue
             k = own[q]
             lo, hi = wilson(k, n)
-            cells.append({"outlet": o, "qid": q, "named": k, "stories": n, "expected": round(n * rate, 1),
-                          "share": round(k / n, 3), "peer_share": round(rate, 3), "ratio": round((k / n) / rate, 3),
-                          "lo": round(lo / rate, 3), "hi": round(hi / rate, 3),
-                          "p": float(binomtest(k, n, rate).pvalue)})
+            cells.append(
+                {
+                    "outlet": o,
+                    "qid": q,
+                    "named": k,
+                    "stories": n,
+                    "expected": round(n * rate, 1),
+                    "share": round(k / n, 3),
+                    "peer_share": round(rate, 3),
+                    "ratio": round((k / n) / rate, 3),
+                    "lo": round(lo / rate, 3),
+                    "hi": round(hi / rate, 3),
+                    "p": float(binomtest(k, n, rate).pvalue),
+                }
+            )
     # Benjamini-Hochberg across all cells
     order = sorted(range(len(cells)), key=lambda i: cells[i]["p"])
     m = len(cells)
@@ -433,10 +607,15 @@ def who_named(f: Facts) -> dict:
         cells[i]["q"] = round(q_prev, 4)
         cells[i]["clear"] = q_prev < NAMED_FDR
         cells[i]["p"] = round(cells[i]["p"], 5)
-    return {"ready": True, "stories": len(by_event), "tests": m,
-            "names": [{"qid": q, "name": f.entity_names.get(q, q), "stories": count[q]} for q in top],
-            "outlets": [{"id": o, "name": f.outlets[o].name, "group": f.outlets[o].group} for o in outs],
-            "left_out": [f.outlets[o].name for o in sorted(slug)], "cells": cells}
+    return {
+        "ready": True,
+        "stories": len(by_event),
+        "tests": m,
+        "names": [{"qid": q, "name": f.entity_names.get(q, q), "stories": count[q]} for q in top],
+        "outlets": [{"id": o, "name": f.outlets[o].name, "group": f.outlets[o].group} for o in outs],
+        "left_out": [f.outlets[o].name for o in sorted(slug)],
+        "cells": cells,
+    }
 
 
 LANG_GROUP = {"en": "English", "hi": "Hindi"}
@@ -476,13 +655,31 @@ def language_bridges(f: Facts) -> dict:
                 bridge[o]["delays"].append(d)
     if sum(v["stories"] for v in flows.values()) < 100:
         return {"ready": False, "reason": "Too few stories covered by 3+ outlets yet"}
-    flow_rows = [{"from": s, "to": t, "stories": v["stories"], "crossed": v["crossed"],
-                  "share": round(v["crossed"] / v["stories"], 3) if v["stories"] else None,
-                  "median_hours": round(float(np.median(v["delays"])), 1) if v["delays"] else None}
-                 for (s, t), v in sorted(flows.items())]
-    bridges = sorted(({"id": o, "name": f.outlets[o].name, "group": f.outlets[o].group, "carried": v["n"],
-                       "median_hours": round(float(np.median(v["delays"])), 1)} for o, v in bridge.items() if v["n"] >= 3),
-                     key=lambda r: -r["carried"])
+    flow_rows = [
+        {
+            "from": s,
+            "to": t,
+            "stories": v["stories"],
+            "crossed": v["crossed"],
+            "share": round(v["crossed"] / v["stories"], 3) if v["stories"] else None,
+            "median_hours": round(float(np.median(v["delays"])), 1) if v["delays"] else None,
+        }
+        for (s, t), v in sorted(flows.items())
+    ]
+    bridges = sorted(
+        (
+            {
+                "id": o,
+                "name": f.outlets[o].name,
+                "group": f.outlets[o].group,
+                "carried": v["n"],
+                "median_hours": round(float(np.median(v["delays"])), 1),
+            }
+            for o, v in bridge.items()
+            if v["n"] >= 3
+        ),
+        key=lambda r: -r["carried"],
+    )
     return {"ready": True, "flows": flow_rows, "bridges": bridges[:15]}
 
 
@@ -516,12 +713,19 @@ def agenda(f: Facts) -> dict:
             k = c[fr]
             lo, hi = wilson(k, n)
             base = total[fr] / n_all
-            cells[fr] = {"share": round(k / n, 3), "ratio": round((k / n) / base, 3) if base else None,
-                         "lo": round(lo / base, 3) if base else None, "hi": round(hi / base, 3) if base else None}
+            cells[fr] = {
+                "share": round(k / n, 3),
+                "ratio": round((k / n) / base, 3) if base else None,
+                "lo": round(lo / base, 3) if base else None,
+                "hi": round(hi / base, 3) if base else None,
+            }
         rows.append({"id": o, "name": f.outlets[o].name, "group": f.outlets[o].group, "stories": n, "frames": cells})
     rows.sort(key=lambda r: (r["group"], r["name"]))
-    return {"ready": True, "frames": [{"key": fr, "label": fr.replace("_", " "), "share": round(total[fr] / n_all, 3)} for fr in frames],
-            "outlets": rows}
+    return {
+        "ready": True,
+        "frames": [{"key": fr, "label": fr.replace("_", " "), "share": round(total[fr] / n_all, 3)} for fr in frames],
+        "outlets": rows,
+    }
 
 
 MIN_EDITS = 50  # fewer changed headlines than this is too few to rank an outlet's rate
@@ -533,16 +737,41 @@ def headline_edits(f: Facts, limit: int = 60) -> dict:
         for o, c in ev.items():
             vol[o] += c["n_articles"]
     per = Counter(e["outlet_id"] for e in f.edits if e["outlet_id"] in f.outlets)
-    rate = [{"id": o, "name": f.outlets[o].name, "edits": n, "articles": vol[o],
-             "per_1000": round(1000 * n / vol[o], 1) if vol[o] else None} for o, n in per.most_common()]
+    rate = [
+        {
+            "id": o,
+            "name": f.outlets[o].name,
+            "edits": n,
+            "articles": vol[o],
+            "per_1000": round(1000 * n / vol[o], 1) if vol[o] else None,
+        }
+        for o, n in per.most_common()
+    ]
     # ranked by rate, since a raw count mostly says who publishes most; small counts go last
     rate.sort(key=lambda r: (r["edits"] < MIN_EDITS, -(r["per_1000"] or 0)))
     from ..textutil import edit_kind
+
     kinds = Counter(edit_kind(e["old_title"], e["new_title"]) for e in f.edits if e["outlet_id"] in f.outlets)
-    recent = [{"outlet": f.outlets[e["outlet_id"]].name, "outlet_id": e["outlet_id"], "url": e["url"],
-               "kind": edit_kind(e["old_title"], e["new_title"]),
-               "old": e["old_title"], "new": e["new_title"], "seen_at": e["seen_at"].isoformat(),
-               "minutes_after": round((e["seen_at"] - e["published_at"]).total_seconds() / 60)
-               if e["published_at"] else None}
-              for e in f.edits if e["outlet_id"] in f.outlets][:limit]
-    return {"ready": bool(recent), "total": sum(kinds.values()), "kinds": dict(kinds), "by_outlet": rate, "recent": recent}
+    recent = [
+        {
+            "outlet": f.outlets[e["outlet_id"]].name,
+            "outlet_id": e["outlet_id"],
+            "url": e["url"],
+            "kind": edit_kind(e["old_title"], e["new_title"]),
+            "old": e["old_title"],
+            "new": e["new_title"],
+            "seen_at": e["seen_at"].isoformat(),
+            "minutes_after": round((e["seen_at"] - e["published_at"]).total_seconds() / 60)
+            if e["published_at"]
+            else None,
+        }
+        for e in f.edits
+        if e["outlet_id"] in f.outlets
+    ][:limit]
+    return {
+        "ready": bool(recent),
+        "total": sum(kinds.values()),
+        "kinds": dict(kinds),
+        "by_outlet": rate,
+        "recent": recent,
+    }

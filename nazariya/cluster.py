@@ -30,7 +30,15 @@ from sqlalchemy import and_, bindparam, delete, insert, select, update
 from sqlalchemy.engine import Engine
 
 from .db import (
-    article_events, article_text, article_vectors, articles, as_utc, entities, events, get_engine, insert_ignore,
+    article_events,
+    article_text,
+    article_vectors,
+    articles,
+    as_utc,
+    entities,
+    events,
+    get_engine,
+    insert_ignore,
     mentions,
 )
 from .embed import doc_text, embed
@@ -54,6 +62,7 @@ EMBED_CHUNK = 256  # rows per write; also how often the time budget is checked
 
 # ---------- algorithm ----------
 
+
 @dataclass
 class EventState:
     id: int | None  # None until written to the DB
@@ -70,10 +79,16 @@ class EventState:
     places: Counter = field(default_factory=Counter)  # states named by member articles
 
 
-def assign_online(vecs: np.ndarray, times: np.ndarray, outlets: list[str], tau: float,
-                  state: list[EventState] | None = None, window_s: float = WINDOW.total_seconds(),
-                  article_ids: list[int] | None = None,
-                  places: list[frozenset] | None = None) -> tuple[list[int], list[float], list[EventState]]:
+def assign_online(
+    vecs: np.ndarray,
+    times: np.ndarray,
+    outlets: list[str],
+    tau: float,
+    state: list[EventState] | None = None,
+    window_s: float = WINDOW.total_seconds(),
+    article_ids: list[int] | None = None,
+    places: list[frozenset] | None = None,
+) -> tuple[list[int], list[float], list[EventState]]:
     """Assign rows of `vecs` (L2-normalised, in any order) to events.
 
     Returns (event index per row into the returned state list, similarity per row, state).
@@ -134,6 +149,7 @@ def assign_online(vecs: np.ndarray, times: np.ndarray, outlets: list[str], tau: 
 
 # ---------- vectors ----------
 
+
 def to_blob(v: np.ndarray, dtype=np.float16) -> bytes:
     return v.astype(dtype).tobytes()
 
@@ -172,9 +188,14 @@ def embed_new(engine: Engine, now: datetime, model: str = MODEL, budget_s: float
             .outerjoin(article_text, article_text.c.article_id == articles.c.id)
             .outerjoin(article_vectors, article_vectors.c.article_id == articles.c.id)
             .outerjoin(article_events, article_events.c.article_id == articles.c.id)
-            .where(article_vectors.c.article_id.is_(None), article_events.c.article_id.is_(None),
-                   articles.c.status.in_(FINISHED), articles.c.published_at >= now - WINDOW)
-            .order_by(articles.c.published_at.desc()).limit(MAX_EMBED_PER_RUN)
+            .where(
+                article_vectors.c.article_id.is_(None),
+                article_events.c.article_id.is_(None),
+                articles.c.status.in_(FINISHED),
+                articles.c.published_at >= now - WINDOW,
+            )
+            .order_by(articles.c.published_at.desc())
+            .limit(MAX_EMBED_PER_RUN)
         ).all()
     # nothing to embed (no headline, summary or body) would collapse into one blob of identical vectors
     rows = [r for r in rows if (r.title or "").strip() or r.text or r.summary]
@@ -186,7 +207,7 @@ def embed_new(engine: Engine, now: datetime, model: str = MODEL, budget_s: float
     for start in range(0, len(rows), EMBED_CHUNK):
         if budget_s is not None and time.monotonic() - t0 > budget_s:
             break
-        chunk = rows[start:start + EMBED_CHUNK]
+        chunk = rows[start : start + EMBED_CHUNK]
         texts = [doc_text(r.title, r.text) if r.text else doc_text(r.title, r.summary) for r in chunk]
         out.append(embed(model, texts, batch_size=EMBED_BATCH))
         done += chunk
@@ -194,25 +215,51 @@ def embed_new(engine: Engine, now: datetime, model: str = MODEL, budget_s: float
         return 0
     vecs = np.concatenate(out)
     with engine.begin() as conn:
-        insert_ignore(conn, article_vectors, [
-            {"article_id": r.id, "model": model, "vec": to_blob(v),
-             "text_kind": "lede" if r.text else "headline", "created_at": now}
-            for r, v in zip(done, vecs)
-        ], ["article_id"])
+        insert_ignore(
+            conn,
+            article_vectors,
+            [
+                {
+                    "article_id": r.id,
+                    "model": model,
+                    "vec": to_blob(v),
+                    "text_kind": "lede" if r.text else "headline",
+                    "created_at": now,
+                }
+                for r, v in zip(done, vecs)
+            ],
+            ["article_id"],
+        )
     return len(done)
 
 
 # ---------- DB pipeline ----------
 
+
 def load_active_events(conn, since: datetime, model: str) -> list[EventState]:
     rows = conn.execute(
-        select(events.c.id, events.c.centroid, events.c.n_articles, events.c.first_seen, events.c.last_seen,
-               events.c.rep_article_id, events.c.title)
-        .where(events.c.last_seen >= since, events.c.centroid.is_not(None), events.c.model == model)
+        select(
+            events.c.id,
+            events.c.centroid,
+            events.c.n_articles,
+            events.c.first_seen,
+            events.c.last_seen,
+            events.c.rep_article_id,
+            events.c.title,
+        ).where(events.c.last_seen >= since, events.c.centroid.is_not(None), events.c.model == model)
     ).all()
-    state = [EventState(r.id, centroid_from_blob(r.centroid, r.n_articles), r.n_articles,
-                        as_utc(r.first_seen).timestamp(), as_utc(r.last_seen).timestamp(),
-                        rep_id=r.rep_article_id, rep_title=r.title) for r in rows]
+    state = [
+        EventState(
+            r.id,
+            centroid_from_blob(r.centroid, r.n_articles),
+            r.n_articles,
+            as_utc(r.first_seen).timestamp(),
+            as_utc(r.last_seen).timestamp(),
+            rep_id=r.rep_article_id,
+            rep_title=r.title,
+        )
+        for r in rows
+    ]
     if state:
         by_id = {ev.id: ev for ev in state}
         ids = list(by_id)
@@ -220,16 +267,19 @@ def load_active_events(conn, since: datetime, model: str) -> list[EventState]:
             for eid, outlet in conn.execute(
                 select(article_events.c.event_id, articles.c.outlet_id)
                 .join(articles, articles.c.id == article_events.c.article_id)
-                .where(article_events.c.event_id.in_(ids[i:i + 1000]))
+                .where(article_events.c.event_id.in_(ids[i : i + 1000]))
             ):
                 by_id[eid].outlets[outlet] += 1
         rep_ids = [ev.rep_id for ev in state if ev.rep_id]
         rep_vecs = {}
         for i in range(0, len(rep_ids), 1000):
-            rep_vecs.update(conn.execute(
-                select(article_vectors.c.article_id, article_vectors.c.vec)
-                .where(article_vectors.c.article_id.in_(rep_ids[i:i + 1000]))
-            ).all())
+            rep_vecs.update(
+                conn.execute(
+                    select(article_vectors.c.article_id, article_vectors.c.vec).where(
+                        article_vectors.c.article_id.in_(rep_ids[i : i + 1000])
+                    )
+                ).all()
+            )
         for ev in state:
             if ev.rep_id in rep_vecs:
                 ev.rep_vec = from_blob(rep_vecs[ev.rep_id])
@@ -238,7 +288,11 @@ def load_active_events(conn, since: datetime, model: str) -> list[EventState]:
                 select(article_events.c.event_id, mentions.c.qid)
                 .join(mentions, mentions.c.article_id == article_events.c.article_id)
                 .join(entities, entities.c.qid == mentions.c.qid)
-                .where(article_events.c.event_id.in_(ids[i:i + 1000]), entities.c.type == "state", mentions.c.qid != DELHI)
+                .where(
+                    article_events.c.event_id.in_(ids[i : i + 1000]),
+                    entities.c.type == "state",
+                    mentions.c.qid != DELHI,
+                )
             ):
                 by_id[eid].places[qid] += 1
     return state
@@ -251,7 +305,11 @@ def article_places(conn, article_ids: list[int]) -> dict[int, frozenset]:
         for aid, qid in conn.execute(
             select(mentions.c.article_id, mentions.c.qid)
             .join(entities, entities.c.qid == mentions.c.qid)
-            .where(mentions.c.article_id.in_(article_ids[i:i + 1000]), entities.c.type == "state", mentions.c.qid != DELHI)
+            .where(
+                mentions.c.article_id.in_(article_ids[i : i + 1000]),
+                entities.c.type == "state",
+                mentions.c.qid != DELHI,
+            )
         ):
             out.setdefault(aid, set()).add(qid)
     return {k: frozenset(v) for k, v in out.items()}
@@ -274,8 +332,9 @@ WRITE_CHUNK = 2000  # events per transaction: a dropped connection loses one chu
 def assign_new(engine: Engine, now: datetime, tau: float = TAU, model: str = MODEL) -> dict:
     with engine.connect() as conn:
         new = conn.execute(
-            select(articles.c.id, articles.c.outlet_id, articles.c.published_at, articles.c.title,
-                   article_vectors.c.vec)
+            select(
+                articles.c.id, articles.c.outlet_id, articles.c.published_at, articles.c.title, article_vectors.c.vec
+            )
             .join(article_vectors, article_vectors.c.article_id == articles.c.id)
             .outerjoin(article_events, article_events.c.article_id == articles.c.id)
             .where(article_events.c.article_id.is_(None), article_vectors.c.model == model)
@@ -288,9 +347,15 @@ def assign_new(engine: Engine, now: datetime, tau: float = TAU, model: str = MOD
     n_existing = len(state)
     vecs = np.stack([from_blob(r.vec) for r in new])
     times = np.array([as_utc(r.published_at).timestamp() for r in new])
-    labels, sims, state = assign_online(vecs, times, [r.outlet_id for r in new], tau, state,
-                                        article_ids=[r.id for r in new],
-                                        places=[where.get(r.id, frozenset()) for r in new])
+    labels, sims, state = assign_online(
+        vecs,
+        times,
+        [r.outlet_id for r in new],
+        tau,
+        state,
+        article_ids=[r.id for r in new],
+        places=[where.get(r.id, frozenset()) for r in new],
+    )
     new_members = {r.id: (r.title, v) for r, v in zip(new, vecs)}
     touched = [ev for ev in state if ev.members]
     for ev in touched:
@@ -300,43 +365,67 @@ def assign_new(engine: Engine, now: datetime, tau: float = TAU, model: str = MOD
         return {
             "first_seen": datetime.fromtimestamp(ev.first_seen, timezone.utc),
             "last_seen": datetime.fromtimestamp(ev.last_seen, timezone.utc),
-            "n_articles": ev.count, "n_outlets": len(ev.outlets), "title": ev.rep_title,
-            "rep_article_id": ev.rep_id, "centroid": centroid_to_blob(ev.sum), "model": model,
+            "n_articles": ev.count,
+            "n_outlets": len(ev.outlets),
+            "title": ev.rep_title,
+            "rep_article_id": ev.rep_id,
+            "centroid": centroid_to_blob(ev.sum),
+            "model": model,
             "updated_at": now,
         }
 
     # Batched writes: per-row statements cost a network round trip each against a remote Postgres.
     for start in range(0, len(touched), WRITE_CHUNK):
-        chunk = touched[start:start + WRITE_CHUNK]
+        chunk = touched[start : start + WRITE_CHUNK]
         with engine.begin() as conn:
             fresh = [ev for ev in chunk if ev.id is None]
             if fresh:
-                ids = conn.execute(insert(events).returning(events.c.id, sort_by_parameter_order=True),
-                                   [values(ev) for ev in fresh]).scalars().all()
+                ids = (
+                    conn.execute(
+                        insert(events).returning(events.c.id, sort_by_parameter_order=True),
+                        [values(ev) for ev in fresh],
+                    )
+                    .scalars()
+                    .all()
+                )
                 for ev, eid in zip(fresh, ids):
                     ev.id = eid
             old = [ev for ev in chunk if ev not in fresh]
             if old:
                 conn.execute(
-                    update(events).where(events.c.id == bindparam("b_id"))
+                    update(events)
+                    .where(events.c.id == bindparam("b_id"))
                     .values({k: bindparam(f"v_{k}") for k in values(old[0])}),
                     [{"b_id": ev.id, **{f"v_{k}": v for k, v in values(ev).items()}} for ev in old],
                 )
-            conn.execute(insert(article_events), [
-                {"article_id": aid, "event_id": ev.id, "similarity": round(s, 4), "method": "online",
-                 "assigned_at": now}
-                for ev in chunk for aid, s in zip(ev.members, ev.sims)
-            ])
-    return {"assigned": len(new), "new_events": len(state) - n_existing,
-            "joined_existing": sum(1 for lab in labels if lab < n_existing),
-            "events_touched": len(touched)}
+            conn.execute(
+                insert(article_events),
+                [
+                    {
+                        "article_id": aid,
+                        "event_id": ev.id,
+                        "similarity": round(s, 4),
+                        "method": "online",
+                        "assigned_at": now,
+                    }
+                    for ev in chunk
+                    for aid, s in zip(ev.members, ev.sims)
+                ],
+            )
+    return {
+        "assigned": len(new),
+        "new_events": len(state) - n_existing,
+        "joined_existing": sum(1 for lab in labels if lab < n_existing),
+        "events_touched": len(touched),
+    }
 
 
 def housekeeping(engine: Engine, now: datetime) -> dict:
     """Close events that left the window (drop the centroid) and expire old vectors (VECTOR_TTL)."""
     with engine.begin() as conn:
         closed = conn.execute(
-            update(events).where(and_(events.c.last_seen < now - WINDOW, events.c.centroid.is_not(None)))
+            update(events)
+            .where(and_(events.c.last_seen < now - WINDOW, events.c.centroid.is_not(None)))
             .values(centroid=None)
         ).rowcount
         purged = conn.execute(delete(article_vectors).where(article_vectors.c.created_at < now - VECTOR_TTL)).rowcount
@@ -362,8 +451,11 @@ def main() -> None:
     ap.add_argument("--tau", type=float, default=TAU)
     ap.add_argument("--model", default=MODEL)
     ap.add_argument("--budget-min", type=float, help="stop embedding after N minutes (rest carries over)")
-    ap.add_argument("--embed-only", action="store_true",
-                    help="only embed (home PC helper); event assignment stays with the single cloud writer")
+    ap.add_argument(
+        "--embed-only",
+        action="store_true",
+        help="only embed (home PC helper); event assignment stays with the single cloud writer",
+    )
     args = ap.parse_args()
     print(run(args.tau, args.model, args.budget_min, args.embed_only))
 

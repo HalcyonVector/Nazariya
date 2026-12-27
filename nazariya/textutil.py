@@ -44,7 +44,8 @@ def canonical_url(url: str, rewrites: dict[str, str] | None = None) -> str:
     if len(path) > 1:
         path = path.rstrip("/")
     query = [
-        (k, v) for k, v in parse_qsl(p.query, keep_blank_values=True)
+        (k, v)
+        for k, v in parse_qsl(p.query, keep_blank_values=True)
         if not k.lower().startswith("utm_") and k.lower() not in TRACKING_PARAMS
     ]
     return urlunsplit(("https", host, path, urlencode(sorted(query)), ""))
@@ -123,7 +124,7 @@ def tokens(text: str) -> list[str]:
 def simhash(text: str, ngram: int = 3) -> int:
     """64-bit SimHash over word n-gram shingles (Charikar). Near-duplicates differ in few bits."""
     toks = tokens(text)
-    shingles = [" ".join(toks[i:i + ngram]) for i in range(max(1, len(toks) - ngram + 1))]
+    shingles = [" ".join(toks[i : i + ngram]) for i in range(max(1, len(toks) - ngram + 1))]
     weights = [0] * 64
     for sh in shingles:
         h = int.from_bytes(hashlib.blake2b(sh.encode("utf-8"), digest_size=8).digest(), "big")
@@ -146,8 +147,17 @@ def to_unsigned64(x: int) -> int:
 
 
 AGENCY_NAMES = {
-    "pti": "PTI", "ani": "ANI", "ians": "IANS", "uni": "UNI", "reuters": "Reuters", "afp": "AFP",
-    "भाषा": "PTI", "पीटीआई": "PTI", "एएनआई": "ANI", "आईएएनएस": "IANS", "वार्ता": "UNI",
+    "pti": "PTI",
+    "ani": "ANI",
+    "ians": "IANS",
+    "uni": "UNI",
+    "reuters": "Reuters",
+    "afp": "AFP",
+    "भाषा": "PTI",
+    "पीटीआई": "PTI",
+    "एएनआई": "ANI",
+    "आईएएनएस": "IANS",
+    "वार्ता": "UNI",
 }
 _AG = "|".join(sorted(map(re.escape, AGENCY_NAMES), key=len, reverse=True))
 AGENCY_PATTERNS = [
@@ -158,7 +168,9 @@ AGENCY_PATTERNS = [
     re.compile(rf"(?:^|\n)\s*[-–—]+\s*({_AG})\s*$", re.IGNORECASE),
     re.compile(rf"\(\s*({_AG})\s*\)\s*$", re.IGNORECASE),
 ]
-SYNDICATED_NOTE = re.compile(r"(auto-generated from a syndicated feed|published from a wire agency feed)", re.IGNORECASE)
+SYNDICATED_NOTE = re.compile(
+    r"(auto-generated from a syndicated feed|published from a wire agency feed)", re.IGNORECASE
+)
 
 
 _AUTHOR_AGENCY = re.compile(r"(?<![\w])(" + _AG + r")(?![\w])", re.IGNORECASE)
@@ -207,7 +219,8 @@ def is_live_page(url: str, *titles: str) -> bool:
     if any(ROLLING_PAGE.search(t or "") for t in titles):
         return True
     return bool(re.search(r"(^|[/_-])live([/_-]|$)", urlsplit(url).path.lower())) or any(
-        LIVE_PAGE.search(t or "") for t in titles)
+        LIVE_PAGE.search(t or "") for t in titles
+    )
 
 
 _NUMS = re.compile(r"\d[\d,.]*")
@@ -218,6 +231,7 @@ def edit_kind(old: str, new: str) -> str:
     few changed characters (a typo, a spelling); 'added detail' when the old headline still opens the
     new, longer one; otherwise 'rewritten'."""
     import difflib
+
     if sorted(_NUMS.findall(old)) != sorted(_NUMS.findall(new)) and _NUMS.findall(old) and _NUMS.findall(new):
         return "numbers changed"
     if difflib.SequenceMatcher(None, old, new).ratio() >= 0.93:

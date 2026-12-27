@@ -14,8 +14,23 @@ import time
 from datetime import datetime, timezone
 
 from sqlalchemy import (
-    JSON, BigInteger, Boolean, Column, DateTime, Float, ForeignKey, Index, Integer, LargeBinary,
-    MetaData, String, Table, Text, create_engine, select, text,
+    JSON,
+    BigInteger,
+    Boolean,
+    Column,
+    DateTime,
+    Float,
+    ForeignKey,
+    Index,
+    Integer,
+    LargeBinary,
+    MetaData,
+    String,
+    Table,
+    Text,
+    create_engine,
+    select,
+    text,
 )
 from sqlalchemy.dialects import postgresql, sqlite
 from sqlalchemy import event
@@ -27,7 +42,8 @@ metadata = MetaData()
 BATCH_ROWS = 200
 
 outlets = Table(
-    "outlets", metadata,
+    "outlets",
+    metadata,
     Column("id", String(40), primary_key=True),
     Column("name", String(120), nullable=False),
     Column("lang", String(8)),
@@ -37,7 +53,8 @@ outlets = Table(
 )
 
 articles = Table(
-    "articles", metadata,
+    "articles",
+    metadata,
     Column("id", Integer, primary_key=True, autoincrement=True),
     Column("outlet_id", String(40), ForeignKey("outlets.id"), nullable=False),
     Column("url", Text, nullable=False, unique=True),  # canonical URL
@@ -72,7 +89,8 @@ Index("ix_articles_discovered", articles.c.discovered_at)
 PINNED_UNTIL = datetime(9999, 12, 31, tzinfo=timezone.utc)
 
 article_text = Table(
-    "article_text", metadata,
+    "article_text",
+    metadata,
     Column("article_id", Integer, ForeignKey("articles.id", ondelete="CASCADE"), primary_key=True),
     Column("text", Text, nullable=False),
     Column("expires_at", DateTime(timezone=True), nullable=False),
@@ -82,7 +100,8 @@ article_text = Table(
 
 # Embeddings for recent articles only (purged after VECTOR_TTL in cluster.py; ~2 KB each).
 article_vectors = Table(
-    "article_vectors", metadata,
+    "article_vectors",
+    metadata,
     Column("article_id", Integer, ForeignKey("articles.id", ondelete="CASCADE"), primary_key=True),
     Column("model", String(40), nullable=False),
     Column("vec", LargeBinary, nullable=False),  # float16, L2-normalised
@@ -91,7 +110,8 @@ article_vectors = Table(
 )
 
 events = Table(
-    "events", metadata,
+    "events",
+    metadata,
     Column("id", Integer, primary_key=True, autoincrement=True),
     Column("first_seen", DateTime(timezone=True), nullable=False),  # earliest member published_at
     Column("last_seen", DateTime(timezone=True), nullable=False),  # latest member published_at
@@ -107,7 +127,8 @@ events = Table(
 Index("ix_events_last_seen", events.c.last_seen)
 
 article_events = Table(
-    "article_events", metadata,
+    "article_events",
+    metadata,
     Column("article_id", Integer, ForeignKey("articles.id", ondelete="CASCADE"), primary_key=True),
     Column("event_id", Integer, ForeignKey("events.id", ondelete="CASCADE"), nullable=False),
     Column("similarity", Float),  # to the event centroid at assignment time
@@ -119,7 +140,8 @@ Index("ix_article_events_event", article_events.c.event_id)
 # ---------- entities ----------
 
 entities = Table(
-    "entities", metadata,
+    "entities",
+    metadata,
     Column("qid", String(20), primary_key=True),  # Wikidata id
     Column("type", String(20), nullable=False),  # person | party | state | institution | ...
     Column("label_en", Text, nullable=False),
@@ -129,7 +151,8 @@ entities = Table(
 )
 
 mentions = Table(
-    "mentions", metadata,
+    "mentions",
+    metadata,
     Column("article_id", Integer, ForeignKey("articles.id", ondelete="CASCADE"), primary_key=True),
     Column("qid", String(20), ForeignKey("entities.qid"), primary_key=True),
     Column("n", Integer, nullable=False),  # mentions in headline + body
@@ -138,7 +161,8 @@ mentions = Table(
 Index("ix_mentions_qid", mentions.c.qid)
 
 entity_scans = Table(
-    "entity_scans", metadata,
+    "entity_scans",
+    metadata,
     Column("article_id", Integer, ForeignKey("articles.id", ondelete="CASCADE"), primary_key=True),
     Column("version", String(12), nullable=False),  # linker version (hash of alias table + rules)
     Column("text_kind", String(10), nullable=False),  # body | summary | headline
@@ -148,7 +172,8 @@ entity_scans = Table(
 # ---------- framing & stance (model predictions) ----------
 
 article_frames = Table(
-    "article_frames", metadata,
+    "article_frames",
+    metadata,
     Column("article_id", Integer, ForeignKey("articles.id", ondelete="CASCADE"), primary_key=True),
     Column("primary_frame", String(30), nullable=False),
     Column("scores", JSON, nullable=False),  # {frame: probability}
@@ -157,7 +182,8 @@ article_frames = Table(
 )
 
 article_stances = Table(
-    "article_stances", metadata,
+    "article_stances",
+    metadata,
     Column("article_id", Integer, ForeignKey("articles.id", ondelete="CASCADE"), primary_key=True),
     Column("qid", String(20), ForeignKey("entities.qid"), primary_key=True),
     Column("stance", String(20), nullable=False),
@@ -171,7 +197,8 @@ article_stances = Table(
 # retention never touches them. No foreign keys, so they survive their source rows.
 
 event_facts = Table(
-    "event_facts", metadata,
+    "event_facts",
+    metadata,
     Column("event_id", Integer, primary_key=True),
     Column("first_seen", DateTime(timezone=True), nullable=False),
     Column("last_seen", DateTime(timezone=True), nullable=False),
@@ -180,52 +207,55 @@ event_facts = Table(
     Column("title", Text),
     Column("first_outlet", String(40)),
     Column("first_lang", String(8)),
-    Column("langs", JSON),             # {lang: n outlets}
-    Column("states", JSON),            # [state qid, ...] named in member articles
-    Column("n_people", Integer),       # distinct linked persons
+    Column("langs", JSON),  # {lang: n outlets}
+    Column("states", JSON),  # [state qid, ...] named in member articles
+    Column("n_people", Integer),  # distinct linked persons
     Column("n_politicians", Integer),  # linked persons who are Indian politicians
-    Column("toll", Integer),           # largest death toll in a member headline, if any
-    Column("wire", Boolean),           # any member carries agency copy
-    Column("govt", Boolean),           # a government press release (PIB) is a member
-    Column("delhi_dateline", Boolean), # any member text opens with a New Delhi dateline
-    Column("frame", String(30)),       # most common predicted frame among members
+    Column("toll", Integer),  # largest death toll in a member headline, if any
+    Column("wire", Boolean),  # any member carries agency copy
+    Column("govt", Boolean),  # a government press release (PIB) is a member
+    Column("delhi_dateline", Boolean),  # any member text opens with a New Delhi dateline
+    Column("frame", String(30)),  # most common predicted frame among members
     # the same features for the first report alone (how the event looked when it broke): the
     # selection model uses these, since totals over all members partly result from wide coverage
     Column("first_report", JSON),
-    Column("lang_drift", Float),       # 1 - cosine(mean English vector, mean Hindi vector)
-    Column("lang_drift_n", Integer),   # vectors behind lang_drift
+    Column("lang_drift", Float),  # 1 - cosine(mean English vector, mean Hindi vector)
+    Column("lang_drift_n", Integer),  # vectors behind lang_drift
     Column("updated_at", DateTime(timezone=True), nullable=False),
 )
 Index("ix_event_facts_first_seen", event_facts.c.first_seen)
 
 coverage = Table(
-    "coverage", metadata,
+    "coverage",
+    metadata,
     Column("event_id", Integer, primary_key=True),
     Column("outlet_id", String(40), primary_key=True),
     Column("first_at", DateTime(timezone=True), nullable=False),  # earliest member article
-    Column("first_own_at", DateTime(timezone=True)),              # earliest dated non-wire article
+    Column("first_own_at", DateTime(timezone=True)),  # earliest dated non-wire article
     Column("n_articles", Integer, nullable=False),
-    Column("n_wire", Integer, nullable=False),                    # agency copy or copied text
-    Column("n_text", Integer, nullable=False, default=0),         # members with extracted text
+    Column("n_wire", Integer, nullable=False),  # agency copy or copied text
+    Column("n_text", Integer, nullable=False, default=0),  # members with extracted text
     # the outlet's earliest article on the event, so the site can link out to it
     Column("first_article_id", Integer),
     Column("first_url", Text),
     Column("first_title", Text),
-    Column("names", JSON),      # people and parties (Wikidata ids) named in this outlet's headlines on it
+    Column("names", JSON),  # people and parties (Wikidata ids) named in this outlet's headlines on it
 )
 Index("ix_coverage_outlet", coverage.c.outlet_id)
 
 copies = Table(
-    "copies", metadata,
+    "copies",
+    metadata,
     Column("article_id", Integer, primary_key=True),
     Column("outlet_id", String(40), nullable=False),
     Column("source_outlet_id", String(40), nullable=False),  # outlet whose earlier text it matches
-    Column("agency", String(10)),                            # set when the copy is credited wire copy
+    Column("agency", String(10)),  # set when the copy is credited wire copy
     Column("published_at", DateTime(timezone=True)),
 )
 
 title_edits = Table(
-    "title_edits", metadata,
+    "title_edits",
+    metadata,
     Column("id", Integer, primary_key=True, autoincrement=True),
     Column("article_id", Integer, nullable=False),
     Column("outlet_id", String(40), nullable=False),
@@ -240,15 +270,16 @@ Index("ix_title_edits_seen", title_edits.c.seen_at)
 # Re-checks of 1 to 3 day old articles (nazariya/recheck.py): one row per article checked, and the
 # confirmation once it has been clearly gone on two checks some hours apart. Kept for good.
 removals = Table(
-    "removals", metadata,
+    "removals",
+    metadata,
     Column("article_id", Integer, primary_key=True),
     Column("outlet_id", String(40), nullable=False),
     Column("url", Text, nullable=False),
     Column("title", Text),
     Column("published_at", DateTime(timezone=True)),
-    Column("status", Integer),                              # HTTP status at the last check
-    Column("first_gone_at", DateTime(timezone=True)),       # first check that found it gone
-    Column("confirmed_at", DateTime(timezone=True)),        # second check, CONFIRM_GAP later, still gone
+    Column("status", Integer),  # HTTP status at the last check
+    Column("first_gone_at", DateTime(timezone=True)),  # first check that found it gone
+    Column("confirmed_at", DateTime(timezone=True)),  # second check, CONFIRM_GAP later, still gone
     Column("last_checked_at", DateTime(timezone=True), nullable=False),
     Column("checks", Integer, nullable=False, default=0),
 )
@@ -257,11 +288,12 @@ Index("ix_removals_outlet", removals.c.outlet_id)
 # Government press releases (PIB) and the event each one landed in, kept for good, so pickup by
 # ministry can be measured over months.
 releases = Table(
-    "releases", metadata,
+    "releases",
+    metadata,
     Column("article_id", Integer, primary_key=True),
     Column("event_id", Integer),
-    Column("ministry_raw", Text),   # the issuing body as the release names it (PIB's feed is Hindi)
-    Column("ministry", Text),       # English name from config/ministries.yaml, else the raw name
+    Column("ministry_raw", Text),  # the issuing body as the release names it (PIB's feed is Hindi)
+    Column("ministry", Text),  # English name from config/ministries.yaml, else the raw name
     Column("title", Text, nullable=False),
     Column("url", Text, nullable=False),
     Column("published_at", DateTime(timezone=True)),
@@ -270,7 +302,8 @@ releases = Table(
 # Each outlet's place on the outlet map once a week (rotated onto the previous week's map), so the
 # dossier can show how an outlet's news judgement moves over time.
 outlet_positions = Table(
-    "outlet_positions", metadata,
+    "outlet_positions",
+    metadata,
     Column("week", String(10), primary_key=True),  # ISO week, e.g. 2026-W48
     Column("outlet_id", String(40), primary_key=True),
     Column("x", Float, nullable=False),
@@ -280,15 +313,17 @@ outlet_positions = Table(
 
 # The front page frozen once a week ("issues"), kept for good so past weeks stay readable.
 editions = Table(
-    "editions", metadata,
+    "editions",
+    metadata,
     Column("issue", String(10), primary_key=True),  # ISO week the issue covers, e.g. 2026-W48
     Column("number", Integer, nullable=False),
     Column("published_at", DateTime(timezone=True), nullable=False),
-    Column("body", Text, nullable=False),            # the analysis.json of that moment
+    Column("body", Text, nullable=False),  # the analysis.json of that moment
 )
 
 runs = Table(
-    "runs", metadata,
+    "runs",
+    metadata,
     Column("id", Integer, primary_key=True, autoincrement=True),
     Column("started_at", DateTime(timezone=True), nullable=False),
     Column("finished_at", DateTime(timezone=True)),
@@ -296,7 +331,8 @@ runs = Table(
 )
 
 fetch_runs = Table(
-    "fetch_runs", metadata,
+    "fetch_runs",
+    metadata,
     Column("id", Integer, primary_key=True, autoincrement=True),
     Column("run_id", Integer, ForeignKey("runs.id"), nullable=False),
     Column("outlet_id", String(40), ForeignKey("outlets.id"), nullable=False),
@@ -327,7 +363,7 @@ def database_url() -> str:
     # Neon/Supabase hand out postgres:// URLs; SQLAlchemy wants an explicit driver
     for prefix in ("postgres://", "postgresql://"):
         if url.startswith(prefix):
-            return "postgresql+psycopg://" + url[len(prefix):]
+            return "postgresql+psycopg://" + url[len(prefix) :]
     return url
 
 
@@ -351,9 +387,11 @@ def estimated_active_seconds(stamps: list[float] | None = None) -> float:
 def _report_activity() -> None:
     if _activity:
         span = _activity[-1] - _activity[0]
-        print(f"[db] {len(_activity)} statements over {span / 60:.1f} min; estimated compute-active "
-              f"{estimated_active_seconds() / 60:.1f} min (incl. {SUSPEND_AFTER_S // 60}-min idle tail)",
-              file=sys.stderr)
+        print(
+            f"[db] {len(_activity)} statements over {span / 60:.1f} min; estimated compute-active "
+            f"{estimated_active_seconds() / 60:.1f} min (incl. {SUSPEND_AFTER_S // 60}-min idle tail)",
+            file=sys.stderr,
+        )
 
 
 def get_engine(url: str | None = None) -> Engine:
@@ -378,6 +416,7 @@ def add_missing_columns(engine: Engine) -> list[str]:
     """create_all() never alters an existing table, and the pipeline's database is a long-lived
     file. Columns added to the schema later are added here; they must be nullable or defaulted."""
     from sqlalchemy import inspect
+
     added = []
     insp = inspect(engine)
     with engine.begin() as conn:
@@ -388,7 +427,7 @@ def add_missing_columns(engine: Engine) -> list[str]:
             for col in table.columns:
                 if col.name in have:
                     continue
-                ddl = f'{col.name} {col.type.compile(dialect=engine.dialect)}'
+                ddl = f"{col.name} {col.type.compile(dialect=engine.dialect)}"
                 if col.default is not None and getattr(col.default, "is_scalar", False):
                     ddl += f" DEFAULT {col.default.arg!r}"
                 conn.exec_driver_sql(f"ALTER TABLE {table.name} ADD COLUMN {ddl}")
@@ -440,7 +479,9 @@ def insert_ignore(conn: Connection, table: Table, rows: list[dict], conflict: li
     dialect = postgresql if conn.dialect.name == "postgresql" else sqlite
     # multi-row VALUES; batch to stay under SQLite's bound-variable limit
     for i in range(0, len(rows), BATCH_ROWS):
-        conn.execute(dialect.insert(table).values(rows[i:i + BATCH_ROWS]).on_conflict_do_nothing(index_elements=conflict))
+        conn.execute(
+            dialect.insert(table).values(rows[i : i + BATCH_ROWS]).on_conflict_do_nothing(index_elements=conflict)
+        )
 
 
 def upsert(conn: Connection, table: Table, rows: list[dict], key: list[str]) -> None:
@@ -448,7 +489,7 @@ def upsert(conn: Connection, table: Table, rows: list[dict], key: list[str]) -> 
         return
     dialect = postgresql if conn.dialect.name == "postgresql" else sqlite
     for i in range(0, len(rows), BATCH_ROWS):
-        stmt = dialect.insert(table).values(rows[i:i + BATCH_ROWS])
+        stmt = dialect.insert(table).values(rows[i : i + BATCH_ROWS])
         cols = {c: stmt.excluded[c] for c in rows[0] if c not in key}
         conn.execute(stmt.on_conflict_do_update(index_elements=key, set_=cols))
 
@@ -456,7 +497,7 @@ def upsert(conn: Connection, table: Table, rows: list[dict], key: list[str]) -> 
 def existing_urls(conn: Connection, urls: list[str]) -> set[str]:
     found: set[str] = set()
     for i in range(0, len(urls), 500):
-        chunk = urls[i:i + 500]
+        chunk = urls[i : i + 500]
         found.update(conn.execute(select(articles.c.url).where(articles.c.url.in_(chunk))).scalars())
     return found
 

@@ -26,7 +26,14 @@ from sqlalchemy import select
 from sqlalchemy.engine import Engine
 
 from .db import (
-    article_text, article_vectors, articles, as_utc, get_engine, insert_ignore, outlets, upsert,
+    article_text,
+    article_vectors,
+    articles,
+    as_utc,
+    get_engine,
+    insert_ignore,
+    outlets,
+    upsert,
 )
 
 DROP = {"id", "duplicate_of", "syndicated_of"}
@@ -49,8 +56,14 @@ def export(engine: Engine, path: Path, days: float = 3, now: datetime | None = N
         for o in conn.execute(select(outlets)).mappings():
             out.write(json.dumps({"outlet": dict(o)}, ensure_ascii=False) + "\n")
         rows = conn.execute(
-            select(articles, article_text.c.text, article_text.c.expires_at,
-                   article_vectors.c.model, article_vectors.c.vec, article_vectors.c.text_kind)
+            select(
+                articles,
+                article_text.c.text,
+                article_text.c.expires_at,
+                article_vectors.c.model,
+                article_vectors.c.vec,
+                article_vectors.c.text_kind,
+            )
             .outerjoin(article_text, article_text.c.article_id == articles.c.id)
             .outerjoin(article_vectors, article_vectors.c.article_id == articles.c.id)
             .where(articles.c.discovered_at >= since)
@@ -61,8 +74,11 @@ def export(engine: Engine, path: Path, days: float = 3, now: datetime | None = N
             if r["text"] is not None:
                 rec["text"] = {"text": r["text"], "expires_at": _enc(r["expires_at"])}
             if r["vec"] is not None:
-                rec["vector"] = {"model": r["model"], "text_kind": r["text_kind"],
-                                 "vec": base64.b64encode(r["vec"]).decode()}
+                rec["vector"] = {
+                    "model": r["model"],
+                    "text_kind": r["text_kind"],
+                    "vec": base64.b64encode(r["vec"]).decode(),
+                }
             out.write(json.dumps(rec, ensure_ascii=False) + "\n")
             n += 1
     return n
@@ -82,8 +98,9 @@ def import_(engine: Engine, path: Path, now: datetime | None = None) -> dict:
         urls = [r["article"]["url"] for r in recs]
         ids = {}
         for i in range(0, len(urls), 500):
-            ids.update(conn.execute(select(articles.c.url, articles.c.id)
-                                    .where(articles.c.url.in_(urls[i:i + 500]))).all())
+            ids.update(
+                conn.execute(select(articles.c.url, articles.c.id).where(articles.c.url.in_(urls[i : i + 500]))).all()
+            )
         texts, vecs = [], []
         for r in recs:
             aid = ids.get(r["article"]["url"])
@@ -93,8 +110,15 @@ def import_(engine: Engine, path: Path, now: datetime | None = None) -> dict:
                 texts.append({"article_id": aid, **_dec(r["text"], {"expires_at"})})
             if "vector" in r:
                 v = r["vector"]
-                vecs.append({"article_id": aid, "model": v["model"], "text_kind": v["text_kind"],
-                             "vec": base64.b64decode(v["vec"]), "created_at": now})
+                vecs.append(
+                    {
+                        "article_id": aid,
+                        "model": v["model"],
+                        "text_kind": v["text_kind"],
+                        "vec": base64.b64decode(v["vec"]),
+                        "created_at": now,
+                    }
+                )
         insert_ignore(conn, article_text, texts, ["article_id"])
         insert_ignore(conn, article_vectors, vecs, ["article_id"])
     return {"articles": len(recs), "texts": len(texts), "vectors": len(vecs)}

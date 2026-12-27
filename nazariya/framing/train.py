@@ -60,8 +60,9 @@ def load_dataset(train_labeller: str, ref_labeller: str):
         if aid not in texts:
             continue
         if aid in ref:
-            split["ref"].append((aid, texts[aid], multi_hot(ref[aid]), FRAMES.index(ref[aid]["primary"]),
-                                 sample[aid]["lang"]))
+            split["ref"].append(
+                (aid, texts[aid], multi_hot(ref[aid]), FRAMES.index(ref[aid]["primary"]), sample[aid]["lang"])
+            )
         elif aid in silver:
             part = "val" if bucket(sample[aid]["event_id"]) < 0.15 else "train"
             r = silver[aid]
@@ -75,10 +76,12 @@ def score(probs: np.ndarray, data) -> dict:
     langs = np.array([d[4] for d in data])
     pred = (probs >= 0.5).astype(int)
     pred[np.arange(len(pred)), probs.argmax(1)] = 1  # always predict at least the top frame
-    out = {"n": len(data),
-           "primary_acc": float((probs.argmax(1) == primary).mean()),
-           "macro_f1": float(f1_score(y, pred, average="macro", zero_division=0)),
-           "micro_f1": float(f1_score(y, pred, average="micro", zero_division=0))}
+    out = {
+        "n": len(data),
+        "primary_acc": float((probs.argmax(1) == primary).mean()),
+        "macro_f1": float(f1_score(y, pred, average="macro", zero_division=0)),
+        "micro_f1": float(f1_score(y, pred, average="micro", zero_division=0)),
+    }
     for lang in ("en", "hi"):
         m = langs == lang
         if m.any():
@@ -102,6 +105,7 @@ def run_tfidf(split) -> tuple[dict, dict]:
         p = np.zeros((len(data), len(FRAMES)))
         p[:, keep] = clf.predict_proba(vec.transform([d[1] for d in data]))
         return p
+
     return score(predict(split["val"]), split["val"]), score(predict(split["ref"]), split["ref"])
 
 
@@ -132,16 +136,23 @@ def run_embed_lr(split) -> tuple[dict, dict]:
         top = prim.classes_[prim.predict_proba(x).argmax(1)]
         p[np.arange(len(data)), top] = p.max(1) + 1e-3
         return p
+
     res = score(predict(split["val"]), split["val"]), score(predict(split["ref"]), split["ref"])
     unload()
     PROD_MODEL.parent.mkdir(parents=True, exist_ok=True)
     np.savez_compressed(
-        PROD_MODEL, frames=np.array(FRAMES), keep=keep,
+        PROD_MODEL,
+        frames=np.array(FRAMES),
+        keep=keep,
         ovr_coef=np.stack([e.coef_[0] for e in clf.estimators_]).astype(np.float32),
         ovr_intercept=np.array([e.intercept_[0] for e in clf.estimators_], dtype=np.float32),
-        prim_coef=prim.coef_.astype(np.float32), prim_intercept=prim.intercept_.astype(np.float32),
-        prim_classes=prim.classes_, version=np.array(datetime.now(timezone.utc).strftime("%Y%m%d%H%M")),
-        embedding=np.array("bge-m3"), trained_on=np.array(f"{len(split['train'])} silver articles"))
+        prim_coef=prim.coef_.astype(np.float32),
+        prim_intercept=prim.intercept_.astype(np.float32),
+        prim_classes=prim.classes_,
+        version=np.array(datetime.now(timezone.utc).strftime("%Y%m%d%H%M")),
+        embedding=np.array("bge-m3"),
+        trained_on=np.array(f"{len(split['train'])} silver articles"),
+    )
     return res
 
 
@@ -152,7 +163,8 @@ def run_transformer(key: str, split, epochs: int, batch: int, lr: float) -> tupl
     dev = "cuda" if torch.cuda.is_available() else "cpu"
     tok = AutoTokenizer.from_pretrained(BASES[key])
     model = AutoModelForSequenceClassification.from_pretrained(
-        BASES[key], num_labels=len(FRAMES), problem_type="multi_label_classification").to(dev)
+        BASES[key], num_labels=len(FRAMES), problem_type="multi_label_classification"
+    ).to(dev)
 
     def encode(data):
         enc = tok([d[1] for d in data], truncation=True, max_length=256, padding=True, return_tensors="pt")
@@ -163,7 +175,7 @@ def run_transformer(key: str, split, epochs: int, batch: int, lr: float) -> tupl
         outs = []
         with torch.no_grad():
             for i in range(0, len(data), 64):
-                enc, _ = encode(data[i:i + 64])
+                enc, _ = encode(data[i : i + 64])
                 with torch.autocast(dev, dtype=torch.float16, enabled=dev == "cuda"):
                     logits = model(**{k: v.to(dev) for k, v in enc.items()}).logits
                 outs.append(torch.sigmoid(logits.float()).cpu().numpy())
@@ -174,7 +186,9 @@ def run_transformer(key: str, split, epochs: int, batch: int, lr: float) -> tupl
     # frames. Plain multi-label BCE with 1-3 positives out of 15 mostly teaches "predict no" and
     # ignores rare frames; class weights counter the imbalance.
     prim = np.bincount([d[3] for d in train], minlength=len(FRAMES)).astype(np.float32)
-    ce_w = torch.tensor(np.where(prim > 0, prim.sum() / np.maximum(prim, 1) / len(FRAMES), 0.0), device=dev).clamp(max=10)
+    ce_w = torch.tensor(np.where(prim > 0, prim.sum() / np.maximum(prim, 1) / len(FRAMES), 0.0), device=dev).clamp(
+        max=10
+    )
     pos = np.stack([d[2] for d in train]).sum(0)
     pos_w = torch.tensor(np.clip((len(train) - pos) / np.maximum(pos, 1), 1, 20), device=dev, dtype=torch.float32)
     ce = torch.nn.CrossEntropyLoss(weight=ce_w.float())
@@ -190,7 +204,7 @@ def run_transformer(key: str, split, epochs: int, batch: int, lr: float) -> tupl
         order = rng.permutation(len(train))
         t0 = time.monotonic()
         for i in range(0, len(order), batch):
-            data = [train[j] for j in order[i:i + batch]]
+            data = [train[j] for j in order[i : i + batch]]
             enc, y = encode(data)
             primary = torch.tensor([d[3] for d in data], device=dev)
             with torch.autocast(dev, dtype=torch.float16, enabled=dev == "cuda"):
@@ -204,8 +218,11 @@ def run_transformer(key: str, split, epochs: int, batch: int, lr: float) -> tupl
             scaler.update()
             sched.step()
         val = score(predict(split["val"]), split["val"])
-        print(f"  {key} epoch {ep + 1}: val primary_acc {val['primary_acc']:.3f} macro_f1 {val['macro_f1']:.3f} "
-              f"({time.monotonic() - t0:.0f}s)", flush=True)
+        print(
+            f"  {key} epoch {ep + 1}: val primary_acc {val['primary_acc']:.3f} macro_f1 {val['macro_f1']:.3f} "
+            f"({time.monotonic() - t0:.0f}s)",
+            flush=True,
+        )
         if val["macro_f1"] + val["primary_acc"] > best:  # select on both: rare frames and the primary
             best = val["macro_f1"] + val["primary_acc"]
             best_state = {k: v.detach().cpu().clone() for k, v in model.state_dict().items()}
@@ -234,8 +251,13 @@ def main() -> None:
     results = {}
     for key in args.models.split(","):
         print(f"== {key}")
-        results[key] = (run_tfidf(split) if key == "tfidf" else run_embed_lr(split) if key == "bge-lr"
-                        else run_transformer(key, split, args.epochs, args.batch, args.lr))
+        results[key] = (
+            run_tfidf(split)
+            if key == "tfidf"
+            else run_embed_lr(split)
+            if key == "bge-lr"
+            else run_transformer(key, split, args.epochs, args.batch, args.lr)
+        )
         print(f"   val {results[key][0]}\n   ref {results[key][1]}")
 
     lines = [
@@ -254,9 +276,11 @@ def main() -> None:
         "|---|---|---|---|---|---|",
     ]
     for key, (val, ref) in results.items():
-        lines.append(f"| {key} | {val['primary_acc']:.3f} | {val['macro_f1']:.3f} | {ref['primary_acc']:.3f} "
-                     f"({ref.get('primary_acc_en', float('nan')):.2f} / {ref.get('primary_acc_hi', float('nan')):.2f}) | "
-                     f"{ref['macro_f1']:.3f} | {ref['micro_f1']:.3f} |")
+        lines.append(
+            f"| {key} | {val['primary_acc']:.3f} | {val['macro_f1']:.3f} | {ref['primary_acc']:.3f} "
+            f"({ref.get('primary_acc_en', float('nan')):.2f} / {ref.get('primary_acc_hi', float('nan')):.2f}) | "
+            f"{ref['macro_f1']:.3f} | {ref['micro_f1']:.3f} |"
+        )
     (ROOT / "reports" / "framing_eval.md").write_text("\n".join(lines) + "\n", encoding="utf-8")
     print("→ reports/framing_eval.md")
 

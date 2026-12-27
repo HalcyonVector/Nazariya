@@ -41,15 +41,29 @@ def _features(f: Facts, frames: list[str]) -> tuple[list[str], list[str], dict[i
     ne = {s["qid"] for s in states if s["region"] == "northeast"}
     delhi = next(s["qid"] for s in states if s["code"] == "DL")
     keys = [k for k, _ in BASE_FEATURES] + [f"frame_{fr}" for fr in frames] + ["no_text"]
-    labels = [l for _, l in BASE_FEATURES] + [f"Framed as {fr.replace('_', ' ')}" for fr in frames] + ["First report had no text"]
+    labels = (
+        [l for _, l in BASE_FEATURES]
+        + [f"Framed as {fr.replace('_', ' ')}" for fr in frames]
+        + ["First report had no text"]
+    )
     X = {}
     for eid, e in f.events.items():
         fr = e.get("first_report") or {}
         st = set(fr.get("states") or [])
         toll = fr.get("toll") or 0
-        v = [toll >= 10, 1 <= toll < 10, (fr.get("politicians") or 0) > 0, bool(fr.get("wire")),
-             bool(fr.get("govt")), bool(fr.get("dateline")), delhi in st, bool(st & ne),
-             bool(st - ne - {delhi}), fr.get("lang") == "hi", fr.get("lang") not in (None, "en", "hi")]
+        v = [
+            toll >= 10,
+            1 <= toll < 10,
+            (fr.get("politicians") or 0) > 0,
+            bool(fr.get("wire")),
+            bool(fr.get("govt")),
+            bool(fr.get("dateline")),
+            delhi in st,
+            bool(st & ne),
+            bool(st - ne - {delhi}),
+            fr.get("lang") == "hi",
+            fr.get("lang") not in (None, "en", "hi"),
+        ]
         v += [fr.get("frame") == x for x in frames]
         v += [not fr.get("text")]
         X[eid] = np.array(v, dtype=float)
@@ -122,18 +136,33 @@ def run(f: Facts) -> dict:
         for i, (k, lab) in enumerate(zip(keys, labels)):
             if k == "no_text":
                 continue
-            lo, hi = (np.percentile(boot[:, i], [2.5, 97.5]) if len(boot) else (np.nan, np.nan))
-            feats.append({"key": k, "label": lab, "or": round(math.exp(m.coef_[0][i]), 3),
-                          "lo": round(math.exp(lo), 3), "hi": round(math.exp(hi), 3),
-                          "share": round(float(support[i]), 4)})
-        groups[gname] = {"outlets": outs, "pairs": int(len(y)), "events": len(train),
-                         "base_rate": round(float((y * w).sum() / w.sum()), 4),
-                         "auc": round(float(np.mean(aucs)), 3), "features": feats}
+            lo, hi = np.percentile(boot[:, i], [2.5, 97.5]) if len(boot) else (np.nan, np.nan)
+            feats.append(
+                {
+                    "key": k,
+                    "label": lab,
+                    "or": round(math.exp(m.coef_[0][i]), 3),
+                    "lo": round(math.exp(lo), 3),
+                    "hi": round(math.exp(hi), 3),
+                    "share": round(float(support[i]), 4),
+                }
+            )
+        groups[gname] = {
+            "outlets": outs,
+            "pairs": int(len(y)),
+            "events": len(train),
+            "base_rate": round(float((y * w).sum() / w.sum()), 4),
+            "auc": round(float(np.mean(aucs)), 3),
+            "features": feats,
+        }
 
     LAST.update(models=models, X=X)
-    return {"ready": bool(groups), "groups": groups,
-            "under_covered": _surprises(f, X, models, under=True),
-            "over_covered": _surprises(f, X, models, under=False)}
+    return {
+        "ready": bool(groups),
+        "groups": groups,
+        "under_covered": _surprises(f, X, models, under=True),
+        "over_covered": _surprises(f, X, models, under=False),
+    }
 
 
 def predict(f: Facts, events: list[int]) -> dict[int, dict[str, float]]:
@@ -181,10 +210,20 @@ def _surprises(f: Facts, X: dict, models: dict, under: bool, days: float = 7, to
         first = (e.get("first_report") or {}).get("outlet")
         z = (act[eid] - exp[eid]) / math.sqrt(var[eid])
         if (under and exp[eid] >= 4 and z < -2) or (not under and z > 2):
-            out.append({"event_id": eid, "title": e["title"], "first_seen": e["first_seen"].isoformat(),
-                        "broke_in": f.outlets[first].name if first in f.outlets else {"ani": "ANI (news agency)", "pib": "PIB (government press releases)"}.get(first, first),
-                        "expected": round(exp[eid], 1), "actual": int(act[eid]), "z": round(z, 2),
-                        "outlets": sorted(f.cov[eid])})
+            out.append(
+                {
+                    "event_id": eid,
+                    "title": e["title"],
+                    "first_seen": e["first_seen"].isoformat(),
+                    "broke_in": f.outlets[first].name
+                    if first in f.outlets
+                    else {"ani": "ANI (news agency)", "pib": "PIB (government press releases)"}.get(first, first),
+                    "expected": round(exp[eid], 1),
+                    "actual": int(act[eid]),
+                    "z": round(z, 2),
+                    "outlets": sorted(f.cov[eid]),
+                }
+            )
     out.sort(key=lambda r: r["z"] if under else -r["z"])
     return out[:top]
 
@@ -192,15 +231,31 @@ def _surprises(f: Facts, X: dict, models: dict, under: bool, days: float = 7, to
 def translation_drift(f: Facts, top: int = 15) -> dict:
     """Events covered in both languages, ranked by how far apart the English and Hindi coverage sit
     in the multilingual embedding space (1 - cosine of the language means)."""
-    rows = [e for e in f.events.values()
-            if e.get("lang_drift") is not None and (e.get("langs") or {}).get("en", 0) >= 2
-            and (e.get("langs") or {}).get("hi", 0) >= 2]
+    rows = [
+        e
+        for e in f.events.values()
+        if e.get("lang_drift") is not None
+        and (e.get("langs") or {}).get("en", 0) >= 2
+        and (e.get("langs") or {}).get("hi", 0) >= 2
+    ]
     if len(rows) < 20:
         return {"ready": False, "reason": f"{len(rows)} events covered in both languages so far"}
     d = np.array([e["lang_drift"] for e in rows])
     rows.sort(key=lambda e: -e["lang_drift"])
-    return {"ready": True, "events": len(rows), "median": round(float(np.median(d)), 4),
-            "p90": round(float(np.percentile(d, 90)), 4),
-            "top": [{"event_id": e["event_id"], "title": e["title"], "drift": round(e["lang_drift"], 4),
-                     "en": e["langs"].get("en", 0), "hi": e["langs"].get("hi", 0),
-                     "percentile": round(float((d < e["lang_drift"]).mean()) * 100)} for e in rows[:top]]}
+    return {
+        "ready": True,
+        "events": len(rows),
+        "median": round(float(np.median(d)), 4),
+        "p90": round(float(np.percentile(d, 90)), 4),
+        "top": [
+            {
+                "event_id": e["event_id"],
+                "title": e["title"],
+                "drift": round(e["lang_drift"], 4),
+                "en": e["langs"].get("en", 0),
+                "hi": e["langs"].get("hi", 0),
+                "percentile": round(float((d < e["lang_drift"]).mean()) * 100),
+            }
+            for e in rows[:top]
+        ],
+    }

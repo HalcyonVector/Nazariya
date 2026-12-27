@@ -33,14 +33,34 @@ from sqlalchemy.engine import Engine
 
 from .config import load_feeds, load_filters, load_outlets, runner_of
 from .db import (
-    article_text, articles, fetch_runs, get_engine, insert_ignore, runs, title_edits,
-    outlets as outlets_table, upsert,
+    article_text,
+    articles,
+    fetch_runs,
+    get_engine,
+    insert_ignore,
+    runs,
+    title_edits,
+    outlets as outlets_table,
+    upsert,
 )
 from .net import Fetcher, make_client, user_agent_for
 from .sources import Item, fetch_source
 from .textutil import (
-    agency_from_author, canonical_url, is_live_page, detect_agency, detect_lang, fix_published, hamming, in_scope, path_segments,
-    rewrite_host, section_of, simhash, title_from_url, to_signed64, to_unsigned64,
+    agency_from_author,
+    canonical_url,
+    is_live_page,
+    detect_agency,
+    detect_lang,
+    fix_published,
+    hamming,
+    in_scope,
+    path_segments,
+    rewrite_host,
+    section_of,
+    simhash,
+    title_from_url,
+    to_signed64,
+    to_unsigned64,
 )
 
 MAX_ITEM_AGE = timedelta(days=3)  # ignore older sitemap/feed entries
@@ -106,11 +126,21 @@ class Ingester:
             items = res.items if src["kind"] == "gnews" else self.in_outlet_scope(o, res.items)
             newest = max((i.published for i in items if i.published), default=None)
             row = {
-                "run_id": self.run_id, "outlet_id": o["id"], "source_url": res.resolved_url or src["url"],
-                "kind": src["kind"], "position": pos, "ok": res.ok, "accepted": False,
-                "http_status": res.status, "error": res.error, "items_seen": len(res.items),
-                "items_in_scope": len(items), "items_filtered": 0, "items_new": 0,
-                "newest_item_at": newest, "duration_ms": int(1000 * (time.monotonic() - t0)),
+                "run_id": self.run_id,
+                "outlet_id": o["id"],
+                "source_url": res.resolved_url or src["url"],
+                "kind": src["kind"],
+                "position": pos,
+                "ok": res.ok,
+                "accepted": False,
+                "http_status": res.status,
+                "error": res.error,
+                "items_seen": len(res.items),
+                "items_in_scope": len(items),
+                "items_filtered": 0,
+                "items_new": 0,
+                "newest_item_at": newest,
+                "duration_ms": int(1000 * (time.monotonic() - t0)),
                 "fetched_at": self.now,
             }
             attempts.append(row)
@@ -137,14 +167,26 @@ class Ingester:
                 seen.update(i.url for i in extra)
                 supp_urls.update(i.url for i in extra)
                 items = items + extra
-                attempts.append({
-                    "run_id": self.run_id, "outlet_id": o["id"], "source_url": res.resolved_url or src["url"],
-                    "kind": src["kind"], "position": 100 + k, "ok": res.ok, "accepted": res.ok,
-                    "http_status": res.status, "error": res.error, "items_seen": len(res.items),
-                    "items_in_scope": len(extra), "items_filtered": 0, "items_new": 0,
-                    "newest_item_at": max((i.published for i in extra if i.published), default=None),
-                    "duration_ms": int(1000 * (time.monotonic() - t0)), "fetched_at": self.now,
-                })
+                attempts.append(
+                    {
+                        "run_id": self.run_id,
+                        "outlet_id": o["id"],
+                        "source_url": res.resolved_url or src["url"],
+                        "kind": src["kind"],
+                        "position": 100 + k,
+                        "ok": res.ok,
+                        "accepted": res.ok,
+                        "http_status": res.status,
+                        "error": res.error,
+                        "items_seen": len(res.items),
+                        "items_in_scope": len(extra),
+                        "items_filtered": 0,
+                        "items_new": 0,
+                        "newest_item_at": max((i.published for i in extra if i.published), default=None),
+                        "duration_ms": int(1000 * (time.monotonic() - t0)),
+                        "fetched_at": self.now,
+                    }
+                )
             chosen = (kind, items, row)
 
         if chosen:
@@ -165,23 +207,26 @@ class Ingester:
                 if kind != "gnews" and self.excluded(url):
                     row["items_filtered"] += 1
                     continue
-                candidates.setdefault(url, {
-                    "outlet_id": o["id"],
-                    "url": url,
-                    # some sitemaps (TOI) list URLs without headlines; the slug is the headline
-                    "title": it.title or title_from_url(url),
-                    "summary": it.summary or None,
-                    "lang": detect_lang(f"{it.title} {it.summary}", default=o["lang"]),
-                    "section": None if kind == "gnews" else section_of(url),
-                    # undated items (e.g. PIB) are dated by first sighting
-                    "published_at": published or self.now,
-                    "date_fixed": fixed or published is None,
-                    "discovered_at": self.now,
-                    "source_kind": item_kind,
-                    "status": "headline_only" if headline_only else "pending",
-                    "access": "headline_only" if headline_only else None,
-                    "attempts": 0,
-                })
+                candidates.setdefault(
+                    url,
+                    {
+                        "outlet_id": o["id"],
+                        "url": url,
+                        # some sitemaps (TOI) list URLs without headlines; the slug is the headline
+                        "title": it.title or title_from_url(url),
+                        "summary": it.summary or None,
+                        "lang": detect_lang(f"{it.title} {it.summary}", default=o["lang"]),
+                        "section": None if kind == "gnews" else section_of(url),
+                        # undated items (e.g. PIB) are dated by first sighting
+                        "published_at": published or self.now,
+                        "date_fixed": fixed or published is None,
+                        "discovered_at": self.now,
+                        "source_kind": item_kind,
+                        "status": "headline_only" if headline_only else "pending",
+                        "access": "headline_only" if headline_only else None,
+                        "attempts": 0,
+                    },
+                )
                 # the feed's own headline (not one rebuilt from the URL), for edit tracking
                 if kind != "gnews" and it.title:
                     feed_titles[url] = (it.title, item_kind)
@@ -193,8 +238,9 @@ class Ingester:
                 if edits:
                     conn.execute(insert(title_edits), edits)
                     for e in edits:
-                        conn.execute(update(articles).where(articles.c.id == e["article_id"])
-                                     .values(title=e["new_title"]))
+                        conn.execute(
+                            update(articles).where(articles.c.id == e["article_id"]).values(title=e["new_title"])
+                        )
             row["items_new"] = len(fresh)
             stats.edits = len(edits)
             stats.new, stats.filtered = len(fresh), row["items_filtered"]
@@ -242,8 +288,13 @@ class Ingester:
         doc = trafilatura.bare_extraction(resp.text, url=row.url, favor_recall=True, with_metadata=True)
         text = (getattr(doc, "text", None) or "") if doc is not None else ""
         title = row.title or (getattr(doc, "title", None) or "")
-        upd: dict = {"attempts": row.attempts + 1, "extracted_at": self.now, "text_len": len(text),
-                     "title": title, "error": None}
+        upd: dict = {
+            "attempts": row.attempts + 1,
+            "extracted_at": self.now,
+            "text_len": len(text),
+            "title": title,
+            "error": None,
+        }
         if len(text) < MIN_TEXT_CHARS:
             upd.update(status="headline_only", access="headline_only" if not text else "lede_only")
             return upd, None
@@ -269,8 +320,11 @@ class Ingester:
         with self.engine.begin() as conn:
             stats.outcomes["skipped"] += conn.execute(
                 update(articles)
-                .where(articles.c.outlet_id == o["id"], articles.c.status == "pending",
-                       articles.c.published_at < self.now - EXTRACT_WINDOW)
+                .where(
+                    articles.c.outlet_id == o["id"],
+                    articles.c.status == "pending",
+                    articles.c.published_at < self.now - EXTRACT_WINDOW,
+                )
                 .values(status="skipped", error="not extracted within window")
             ).rowcount
             pending = conn.execute(
@@ -297,8 +351,11 @@ class Ingester:
                 texts.append({"article_id": row.id, "text": text, "expires_at": self.now + TEXT_TTL})
         with self.engine.begin() as conn:
             for cols, params in groups.items():
-                stmt = (update(articles).where(articles.c.id == bindparam("b_id"))
-                        .values({c: bindparam(f"v_{c}") for c in cols}))
+                stmt = (
+                    update(articles)
+                    .where(articles.c.id == bindparam("b_id"))
+                    .values({c: bindparam(f"v_{c}") for c in cols})
+                )
                 conn.execute(stmt, params)
             upsert(conn, article_text, texts, ["article_id"])
 
@@ -318,15 +375,18 @@ def known_titles(conn, urls: list[str]) -> dict[str, tuple]:
     """url -> (id, stored title, published_at) for URLs already in the database."""
     found: dict[str, tuple] = {}
     for i in range(0, len(urls), 500):
-        rows = conn.execute(select(articles.c.url, articles.c.id, articles.c.title, articles.c.published_at,
-                                   articles.c.source_kind)
-                            .where(articles.c.url.in_(urls[i:i + 500])))
+        rows = conn.execute(
+            select(
+                articles.c.url, articles.c.id, articles.c.title, articles.c.published_at, articles.c.source_kind
+            ).where(articles.c.url.in_(urls[i : i + 500]))
+        )
         found.update({r.url: (r.id, r.title, r.published_at, r.source_kind) for r in rows})
     return found
 
 
-def headline_edits(known: dict[str, tuple], feed_titles: dict[str, tuple[str, str]], outlet_id: str,
-                   now: datetime) -> list[dict]:
+def headline_edits(
+    known: dict[str, tuple], feed_titles: dict[str, tuple[str, str]], outlet_id: str, now: datetime
+) -> list[dict]:
     """A headline counts as edited when the same kind of source (the outlet's main feed, or one of its
     supplementary feeds) now shows a different headline for a URL it showed before. Headlines rebuilt
     from URL slugs never count, and neither do changes in punctuation, spacing or case."""
@@ -341,13 +401,23 @@ def headline_edits(known: dict[str, tuple], feed_titles: dict[str, tuple[str, st
             continue
         if is_live_page(url, old, new):
             continue
-        out.append({"article_id": aid, "outlet_id": outlet_id, "url": url, "old_title": old,
-                    "new_title": new, "published_at": published, "seen_at": now})
+        out.append(
+            {
+                "article_id": aid,
+                "outlet_id": outlet_id,
+                "url": url,
+                "old_title": old,
+                "new_title": new,
+                "published_at": published,
+                "seen_at": now,
+            }
+        )
     return out
 
 
-def select_outlets(all_outlets: list[dict], feeds: dict, only: str | None, mvp: bool,
-                   runner: str = "all") -> list[dict]:
+def select_outlets(
+    all_outlets: list[dict], feeds: dict, only: str | None, mvp: bool, runner: str = "all"
+) -> list[dict]:
     chosen = all_outlets if runner == "all" else [o for o in all_outlets if runner_of(o) == runner]
     if only:
         wanted = set(only.split(","))
@@ -367,9 +437,12 @@ async def run(args: argparse.Namespace) -> None:
     now = datetime.now(timezone.utc).replace(microsecond=0)
 
     with engine.begin() as conn:
-        upsert(conn, outlets_table, [
-            {k: o.get(k) for k in ("id", "name", "lang", "region", "role", "homepage")} for o in all_outlets
-        ], ["id"])
+        upsert(
+            conn,
+            outlets_table,
+            [{k: o.get(k) for k in ("id", "name", "lang", "region", "role", "homepage")} for o in all_outlets],
+            ["id"],
+        )
         run_id = conn.execute(insert(runs).values(started_at=now)).inserted_primary_key[0]
 
     stats = {o["id"]: OutletStats() for o in chosen}
@@ -405,8 +478,9 @@ async def run(args: argparse.Namespace) -> None:
         **totals,
     }
     with engine.begin() as conn:
-        conn.execute(update(runs).where(runs.c.id == run_id).values(
-            finished_at=datetime.now(timezone.utc), stats=summary))
+        conn.execute(
+            update(runs).where(runs.c.id == run_id).values(finished_at=datetime.now(timezone.utc), stats=summary)
+        )
     print(f"\nrun {run_id}: {summary}")
 
 
@@ -415,8 +489,12 @@ def main() -> None:
     ap.add_argument("--only", help="comma-separated outlet ids")
     ap.add_argument("--mvp", action="store_true", help="only outlets marked mvp: true")
     ap.add_argument("--no-extract", action="store_true")
-    ap.add_argument("--runner", choices=["all", "cloud", "home"], default="all",
-                    help="which outlets to ingest, by their `runner` in outlets.yaml")
+    ap.add_argument(
+        "--runner",
+        choices=["all", "cloud", "home"],
+        default="all",
+        help="which outlets to ingest, by their `runner` in outlets.yaml",
+    )
     ap.add_argument("--budget", type=int, default=DEFAULT_BUDGET, help="article fetches per outlet per run")
     asyncio.run(run(ap.parse_args()))
 

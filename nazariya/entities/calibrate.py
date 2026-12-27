@@ -43,7 +43,8 @@ def corpus(days: int, limit: int) -> list[str]:
             select(articles.c.title, articles.c.summary, article_text.c.text)
             .outerjoin(article_text, article_text.c.article_id == articles.c.id)
             .where(articles.c.status.in_(FINISHED), articles.c.published_at >= since)
-            .order_by(articles.c.published_at.desc()).limit(limit)
+            .order_by(articles.c.published_at.desc())
+            .limit(limit)
         ).all()
     return [f"{r.title or ''}\n{r.text or r.summary or ''}" for r in rows]
 
@@ -79,7 +80,7 @@ def main() -> None:
         named = set()
         for i in range(len(toks)):
             for n in range(2, min(MAX_ALIAS_TOKENS, len(toks) - i) + 1):
-                q = full.get(tuple(toks[i:i + n]))
+                q = full.get(tuple(toks[i : i + n]))
                 if q:
                     named |= q
         for w in present:
@@ -93,8 +94,14 @@ def main() -> None:
             continue
         rel = co[w] / df[w]
         for qid in sorted(cands):
-            row = {"alias": w, "qid": qid, "label": raw.entities[qid]["label_en"], "df": df[w],
-                   "with_full_name": co[w], "reliability": round(rel, 3)}
+            row = {
+                "alias": w,
+                "qid": qid,
+                "label": raw.entities[qid]["label_en"],
+                "df": df[w],
+                "with_full_name": co[w],
+                "reliability": round(rel, 3),
+            }
             (kept if rel >= MIN_RELIABILITY else dropped).append(row)
     dropped.sort(key=lambda r: -r["df"])
     kept.sort(key=lambda r: -r["df"])
@@ -103,8 +110,10 @@ def main() -> None:
         f"# Corpus: {len(docs)} recent articles. A single-word person name is dropped when it appears in\n"
         f"# ≥ {MIN_DF} articles but the person's full name co-occurs in < {MIN_RELIABILITY:.0%} of them.\n"
     )
-    OUT.write_text(header + yaml.safe_dump({"dropped": dropped, "kept": kept}, allow_unicode=True,
-                                           sort_keys=False, width=200), encoding="utf-8")
+    OUT.write_text(
+        header + yaml.safe_dump({"dropped": dropped, "kept": kept}, allow_unicode=True, sort_keys=False, width=200),
+        encoding="utf-8",
+    )
     print(f"dropped {len(dropped)}, kept {len(kept)} (others below df {MIN_DF}) → {OUT.relative_to(CONFIG.parent)}")
     for r in dropped[:15]:
         print(f"  drop {r['alias']:12s} {r['label']:28s} df={r['df']:5d} rel={r['reliability']:.2f}")

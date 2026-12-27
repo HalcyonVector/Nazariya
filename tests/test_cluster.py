@@ -34,8 +34,9 @@ def test_events_close_after_window():
 
 def test_existing_state_is_extended():
     prior = [EventState(id=7, sum=unit(0, 0, 1) * 3, count=3, first_seen=0, last_seen=H)]
-    labels, _, state = assign_online(np.stack([unit(0, 0.1, 1)]), np.array([2 * H]), ["x"], tau=0.8,
-                                     state=prior, article_ids=[42])
+    labels, _, state = assign_online(
+        np.stack([unit(0, 0.1, 1)]), np.array([2 * H]), ["x"], tau=0.8, state=prior, article_ids=[42]
+    )
     assert labels == [0] and state[0].id == 7 and state[0].count == 4 and state[0].members == [42]
 
 
@@ -45,13 +46,17 @@ def test_blob_roundtrip():
     assert np.array_equal(from_blob(to_blob(v, np.float32), np.float32), v)
 
 
-
 def test_place_rule_keeps_different_states_apart():
     import numpy as np
     from nazariya.cluster import assign_online
-    a = np.array([1.0, 0.0, 0.0]); b = np.array([0.95, 0.312, 0.0]); b /= np.linalg.norm(b)  # cosine 0.95
-    c = np.array([0.75, 0.66, 0.0]); c /= np.linalg.norm(c)                                   # cosine ~0.75 to a
-    vecs = np.stack([a, c, b]); times = np.array([0.0, 10.0, 20.0])
+
+    a = np.array([1.0, 0.0, 0.0])
+    b = np.array([0.95, 0.312, 0.0])
+    b /= np.linalg.norm(b)  # cosine 0.95
+    c = np.array([0.75, 0.66, 0.0])
+    c /= np.linalg.norm(c)  # cosine ~0.75 to a
+    vecs = np.stack([a, c, b])
+    times = np.array([0.0, 10.0, 20.0])
     kerala, bihar = frozenset({"Q1186"}), frozenset({"Q1165"})
     # same text-likeness, different states: c (0.75 < 0.80 override) starts its own event
     labels, _, _ = assign_online(vecs, times, ["o1", "o2", "o3"], 0.65, places=[kerala, bihar, bihar])

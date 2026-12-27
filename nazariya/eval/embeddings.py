@@ -70,14 +70,25 @@ def evaluate(key: str, items: list[dict], texts: dict[int, str], rng: np.random.
     cpu_per_s = len(sample) / (time.perf_counter() - t0)
     unload()
 
-    res = {"model": key, "hf_id": MODELS[key][0], "n": len(items),
-           "auc": auc_ci(y, sims, rng), "auc_cross": auc_ci(y[cross], sims[cross], rng),
-           "auc_gold": auc_ci(y[gold], sims[gold], rng) if gold.sum() else None,
-           "best": best_f1(y, sims), "gpu_s": gpu_s, "cpu_docs_per_s": cpu_per_s, "n_docs": len(ids),
-           "sims": sims.round(4).tolist()}
-    print(f"{key:10s} AUC {res['auc'][0]:.3f} [{res['auc'][1]:.3f}-{res['auc'][2]:.3f}]  "
-          f"cross {res['auc_cross'][0]:.3f}  τ={res['best']['threshold']:.3f} F1={res['best']['f1']:.3f}  "
-          f"cpu {cpu_per_s:.1f} docs/s", flush=True)
+    res = {
+        "model": key,
+        "hf_id": MODELS[key][0],
+        "n": len(items),
+        "auc": auc_ci(y, sims, rng),
+        "auc_cross": auc_ci(y[cross], sims[cross], rng),
+        "auc_gold": auc_ci(y[gold], sims[gold], rng) if gold.sum() else None,
+        "best": best_f1(y, sims),
+        "gpu_s": gpu_s,
+        "cpu_docs_per_s": cpu_per_s,
+        "n_docs": len(ids),
+        "sims": sims.round(4).tolist(),
+    }
+    print(
+        f"{key:10s} AUC {res['auc'][0]:.3f} [{res['auc'][1]:.3f}-{res['auc'][2]:.3f}]  "
+        f"cross {res['auc_cross'][0]:.3f}  τ={res['best']['threshold']:.3f} F1={res['best']['f1']:.3f}  "
+        f"cpu {cpu_per_s:.1f} docs/s",
+        flush=True,
+    )
     return res
 
 
@@ -94,9 +105,11 @@ def write_report(results: list[dict], items: list[dict]) -> None:
     if len(ranked) > 1:
         second = ranked[1]
         gap = best["auc"][1] - second["auc"][2]  # best's lower bound minus runner-up's upper bound
-        verdict = (f"Its CI lies above `{second['model']}`'s, so the lead is clear at this sample size."
-                   if gap > 0 else
-                   f"Its CI overlaps `{second['model']}`'s (by {-gap:.3f}), so the lead is suggestive, not established.")
+        verdict = (
+            f"Its CI lies above `{second['model']}`'s, so the lead is clear at this sample size."
+            if gap > 0
+            else f"Its CI overlaps `{second['model']}`'s (by {-gap:.3f}), so the lead is suggestive, not established."
+        )
     else:
         verdict = ""
     # Actions sizing: ~3k new articles/day, CPU only
@@ -105,9 +118,12 @@ def write_report(results: list[dict], items: list[dict]) -> None:
         "",
         f"Generated {datetime.now(timezone.utc):%Y-%m-%d %H:%M UTC} by `python -m nazariya.eval.embeddings`.",
         "",
-        "> **PROVISIONAL.** " + (f"{len(items) - n_gold} of {len(items)} labels are LLM silver labels "
-                                 f"(gpt-oss-120b); {n_gold} are human. Re-run after the human gold labelling "
-                                 "session; the `gold` column is the one to trust then."),
+        "> **PROVISIONAL.** "
+        + (
+            f"{len(items) - n_gold} of {len(items)} labels are LLM silver labels "
+            f"(gpt-oss-120b); {n_gold} are human. Re-run after the human gold labelling "
+            "session; the `gold` column is the one to trust then."
+        ),
         "",
         f"Task: does cosine similarity of (headline + first {200} words) embeddings separate *same event* "
         f"pairs from the rest? {len(items)} pairs, {n_pos} same-event, {n_cross} English–Hindi.",
@@ -159,9 +175,18 @@ def main() -> None:
     results = [evaluate(k, items, texts, rng) for k in args.models.split(",")]
     out = ROOT / "data" / "eval"
     out.mkdir(parents=True, exist_ok=True)
-    (out / "embedding_bakeoff.json").write_text(json.dumps(
-        {"pairs": [it["pair"]["pair_id"] for it in items], "y": [it["y"] for it in items],
-         "source": [it["source"] for it in items], "results": results}, default=float), encoding="utf-8")
+    (out / "embedding_bakeoff.json").write_text(
+        json.dumps(
+            {
+                "pairs": [it["pair"]["pair_id"] for it in items],
+                "y": [it["y"] for it in items],
+                "source": [it["source"] for it in items],
+                "results": results,
+            },
+            default=float,
+        ),
+        encoding="utf-8",
+    )
     write_report(results, items)
     print("→ reports/embedding_bakeoff.md")
 

@@ -6,27 +6,85 @@ import yaml
 from nazariya.entities.linker import Linker
 
 ENTITIES = [
-    {"qid": "Q1", "type": "person", "label_en": "Narendra Modi", "label_hi": "नरेन्द्र मोदी", "sitelinks": 170,
-     "aliases": {"en": [], "hi": []}},
-    {"qid": "Q2", "type": "person", "label_en": "Sushil Kumar Modi", "label_hi": None, "sitelinks": 15,
-     "aliases": {"en": [], "hi": []}},
-    {"qid": "Q3", "type": "person", "label_en": "Rahul Gandhi", "label_hi": "राहुल गाँधी", "sitelinks": 64,
-     "aliases": {"en": [], "hi": []}},
-    {"qid": "Q4", "type": "person", "label_en": "Sonia Gandhi", "label_hi": None, "sitelinks": 60,
-     "aliases": {"en": [], "hi": []}},
-    {"qid": "Q5", "type": "party", "label_en": "Aam Aadmi Party", "label_hi": "आम आदमी पार्टी", "sitelinks": 40,
-     "aliases": {"en": ["AAP"], "hi": ["आप"]}},
-    {"qid": "Q6", "type": "party", "label_en": "Indian National Congress", "label_hi": None, "sitelinks": 90,
-     "aliases": {"en": ["Congress", "INC"], "hi": []}},
-    {"qid": "Q7", "type": "party", "label_en": "All India Trinamool Congress", "label_hi": None, "sitelinks": 30,
-     "aliases": {"en": ["Trinamool Congress", "TMC"], "hi": []}},
-    {"qid": "Q8", "type": "country", "label_en": "Pakistan", "label_hi": None, "sitelinks": 300,
-     "aliases": {"en": ["pk", "PAK"], "hi": []}},
-    {"qid": "Q9", "type": "person", "label_en": "Harsh Kumar", "label_hi": None, "sitelinks": 9,
-     "aliases": {"en": [], "hi": []}},
+    {
+        "qid": "Q1",
+        "type": "person",
+        "label_en": "Narendra Modi",
+        "label_hi": "नरेन्द्र मोदी",
+        "sitelinks": 170,
+        "aliases": {"en": [], "hi": []},
+    },
+    {
+        "qid": "Q2",
+        "type": "person",
+        "label_en": "Sushil Kumar Modi",
+        "label_hi": None,
+        "sitelinks": 15,
+        "aliases": {"en": [], "hi": []},
+    },
+    {
+        "qid": "Q3",
+        "type": "person",
+        "label_en": "Rahul Gandhi",
+        "label_hi": "राहुल गाँधी",
+        "sitelinks": 64,
+        "aliases": {"en": [], "hi": []},
+    },
+    {
+        "qid": "Q4",
+        "type": "person",
+        "label_en": "Sonia Gandhi",
+        "label_hi": None,
+        "sitelinks": 60,
+        "aliases": {"en": [], "hi": []},
+    },
+    {
+        "qid": "Q5",
+        "type": "party",
+        "label_en": "Aam Aadmi Party",
+        "label_hi": "आम आदमी पार्टी",
+        "sitelinks": 40,
+        "aliases": {"en": ["AAP"], "hi": ["आप"]},
+    },
+    {
+        "qid": "Q6",
+        "type": "party",
+        "label_en": "Indian National Congress",
+        "label_hi": None,
+        "sitelinks": 90,
+        "aliases": {"en": ["Congress", "INC"], "hi": []},
+    },
+    {
+        "qid": "Q7",
+        "type": "party",
+        "label_en": "All India Trinamool Congress",
+        "label_hi": None,
+        "sitelinks": 30,
+        "aliases": {"en": ["Trinamool Congress", "TMC"], "hi": []},
+    },
+    {
+        "qid": "Q8",
+        "type": "country",
+        "label_en": "Pakistan",
+        "label_hi": None,
+        "sitelinks": 300,
+        "aliases": {"en": ["pk", "PAK"], "hi": []},
+    },
+    {
+        "qid": "Q9",
+        "type": "person",
+        "label_en": "Harsh Kumar",
+        "label_hi": None,
+        "sitelinks": 9,
+        "aliases": {"en": [], "hi": []},
+    },
 ]
-RULES = {"blocked_aliases": ["आप"], "common_surnames": ["kumar"], "prominence_ratio": 3.0,
-         "acronym_types": ["party", "institution", "organisation"]}
+RULES = {
+    "blocked_aliases": ["आप"],
+    "common_surnames": ["kumar"],
+    "prominence_ratio": 3.0,
+    "acronym_types": ["party", "institution", "organisation"],
+}
 
 
 @pytest.fixture(scope="module")
@@ -81,16 +139,17 @@ def test_title_flag_and_counts(linker):
 
 def test_half_nasal_equals_anusvara():
     from nazariya.entities.linker import normalise
+
     assert normalise("नरेन्द्र") == normalise("नरेंद्र")
     assert normalise("गाँधी") == normalise("गांधी")
 
 
-
 def test_regional_state_names_and_case_endings():
     from nazariya.entities.linker import Linker
+
     lk = Linker()
-    assert "Q1445" in lk.link("தமிழ்நாடு அரசு அறிவிப்பு")                 # Tamil Nadu, exact
-    assert "Q1445" in lk.link("தமிழ்நாட்டில் கனமழை")                     # "in Tamil Nadu": case ending
-    assert "Q1186" in lk.link("കേരളത്തിൽ മഴ")                              # Kerala in Malayalam, inflected
-    assert "Q1191" in lk.link("महाराष्ट्रात पाऊस")                         # Maharashtra in Marathi, inflected
-    assert not lk.link("ಇಂದು ಮಳೆ")                                         # nothing to find
+    assert "Q1445" in lk.link("தமிழ்நாடு அரசு அறிவிப்பு")  # Tamil Nadu, exact
+    assert "Q1445" in lk.link("தமிழ்நாட்டில் கனமழை")  # "in Tamil Nadu": case ending
+    assert "Q1186" in lk.link("കേരളത്തിൽ മഴ")  # Kerala in Malayalam, inflected
+    assert "Q1191" in lk.link("महाराष्ट्रात पाऊस")  # Maharashtra in Marathi, inflected
+    assert not lk.link("ಇಂದು ಮಳೆ")  # nothing to find

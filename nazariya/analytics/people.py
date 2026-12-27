@@ -65,16 +65,39 @@ def in_the_news(f: Facts) -> dict:
             # change in its SHARE of each week's stories (so a quiet week does not make everyone fade),
             # on a log scale with a +1 cushion so 0 -> 6 and 60 -> 120 are comparable
             change = math.log(((a + 1) / total_this) / ((b + 1) / total_last))
-            moves.append({"qid": q, "name": f.entity_meta[q]["name"], "type": f.entity_meta[q]["type"],
-                          "this_week": a, "last_week": b, "share_this": round(a / total_this, 4),
-                          "share_last": round(b / total_last, 4), "change": round(change, 3)})
+            moves.append(
+                {
+                    "qid": q,
+                    "name": f.entity_meta[q]["name"],
+                    "type": f.entity_meta[q]["type"],
+                    "this_week": a,
+                    "last_week": b,
+                    "share_this": round(a / total_this, 4),
+                    "share_last": round(b / total_last, 4),
+                    "change": round(change, 3),
+                }
+            )
     moves.sort(key=lambda m: -m["change"])
-    top = [{"qid": q, "name": f.entity_meta[q]["name"], "type": f.entity_meta[q]["type"], "stories": n,
-            "this_week": this_w[q], "last_week": last_w[q]}
-           for q, n in count.most_common(TOP) if q in f.entity_meta]
-    return {"ready": True, "stories": len(names), "top": top, "week_stories": [total_last, total_this],
-            "rising": [m for m in moves if m["change"] > 0][:10],
-            "fading": [m for m in reversed(moves) if m["change"] < 0][:10]}
+    top = [
+        {
+            "qid": q,
+            "name": f.entity_meta[q]["name"],
+            "type": f.entity_meta[q]["type"],
+            "stories": n,
+            "this_week": this_w[q],
+            "last_week": last_w[q],
+        }
+        for q, n in count.most_common(TOP)
+        if q in f.entity_meta
+    ]
+    return {
+        "ready": True,
+        "stories": len(names),
+        "top": top,
+        "week_stories": [total_last, total_this],
+        "rising": [m for m in moves if m["change"] > 0][:10],
+        "fading": [m for m in reversed(moves) if m["change"] < 0][:10],
+    }
 
 
 def entity_file(f: Facts, qid: str, names: dict[int, set[str]]) -> dict:
@@ -84,8 +107,13 @@ def entity_file(f: Facts, qid: str, names: dict[int, set[str]]) -> dict:
     for eid in evs:
         days[f.events[eid]["first_seen"].date().isoformat()] += 1
     start = (f.now - timedelta(days=27)).date()
-    series = [{"day": (start + timedelta(days=i)).isoformat(), "stories": days.get((start + timedelta(days=i)).isoformat(), 0)}
-              for i in range(28)]
+    series = [
+        {
+            "day": (start + timedelta(days=i)).isoformat(),
+            "stories": days.get((start + timedelta(days=i)).isoformat(), 0),
+        }
+        for i in range(28)
+    ]
     # outlets: share of each outlet's stories (3+ outlets) that name this one, against all outlets
     covered, naming = Counter(), Counter()
     for eid in names:
@@ -95,14 +123,38 @@ def entity_file(f: Facts, qid: str, names: dict[int, set[str]]) -> dict:
         for o in f.cov[eid]:
             naming[o] += 1
     base = sum(naming.values()) / max(1, sum(covered.values()))
-    outs = [{"id": o, "name": f.outlets[o].name, "group": f.outlets[o].group, "stories": naming[o],
-             "share": round(naming[o] / covered[o], 4), "ratio": round((naming[o] / covered[o]) / base, 3) if base else None}
-            for o in covered if covered[o] >= 30]
+    outs = [
+        {
+            "id": o,
+            "name": f.outlets[o].name,
+            "group": f.outlets[o].group,
+            "stories": naming[o],
+            "share": round(naming[o] / covered[o], 4),
+            "ratio": round((naming[o] / covered[o]) / base, 3) if base else None,
+        }
+        for o in covered
+        if covered[o] >= 30
+    ]
     outs.sort(key=lambda r: -(r["ratio"] or 0))
     co = Counter(q for eid in evs for q in names[eid] if q != qid)
     top_stories = sorted(evs, key=lambda eid: -f.events[eid]["n_news_outlets"])[:12]
-    return {"qid": qid, **meta, "stories": len(evs), "series": series,
-            "most": outs[:8], "least": list(reversed(outs))[:8],
-            "with": [{"qid": q, "name": f.entity_meta.get(q, {}).get("name", q), "stories": n} for q, n in co.most_common(10)],
-            "top_stories": [{"id": eid, "title": f.events[eid]["title"], "n_outlets": f.events[eid]["n_news_outlets"],
-                             "first_seen": f.events[eid]["first_seen"].isoformat()} for eid in top_stories]}
+    return {
+        "qid": qid,
+        **meta,
+        "stories": len(evs),
+        "series": series,
+        "most": outs[:8],
+        "least": list(reversed(outs))[:8],
+        "with": [
+            {"qid": q, "name": f.entity_meta.get(q, {}).get("name", q), "stories": n} for q, n in co.most_common(10)
+        ],
+        "top_stories": [
+            {
+                "id": eid,
+                "title": f.events[eid]["title"],
+                "n_outlets": f.events[eid]["n_news_outlets"],
+                "first_seen": f.events[eid]["first_seen"].isoformat(),
+            }
+            for eid in top_stories
+        ],
+    }

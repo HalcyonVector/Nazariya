@@ -45,11 +45,19 @@ STARTER_MODEL = "e5-small"
 def load_articles(engine) -> list[dict]:
     with engine.connect() as conn:
         rows = conn.execute(
-            select(articles.c.id, articles.c.outlet_id, articles.c.lang, articles.c.title,
-                   articles.c.url, articles.c.published_at, article_text.c.text)
+            select(
+                articles.c.id,
+                articles.c.outlet_id,
+                articles.c.lang,
+                articles.c.title,
+                articles.c.url,
+                articles.c.published_at,
+                article_text.c.text,
+            )
             .join(article_text, article_text.c.article_id == articles.c.id)
-            .where(articles.c.status == "extracted", articles.c.syndicated_of.is_(None),
-                   articles.c.lang.in_(["en", "hi"]))
+            .where(
+                articles.c.status == "extracted", articles.c.syndicated_of.is_(None), articles.c.lang.in_(["en", "hi"])
+            )
         ).all()
     return [dict(r._mapping, published_at=as_utc(r.published_at)) for r in rows]
 
@@ -62,7 +70,7 @@ def candidate_pools(arts: list[dict], vecs: np.ndarray, rng: random.Random) -> t
     window_s = WINDOW.total_seconds()
     neighbours: dict[tuple[int, int], float] = {}
     for start in range(0, n, 512):
-        block = vecs[start:start + 512] @ vecs.T
+        block = vecs[start : start + 512] @ vecs.T
         for r in range(block.shape[0]):
             i = start + r
             row = block[r]
@@ -84,8 +92,9 @@ def is_cross(arts: list[dict], i: int, j: int) -> bool:
     return arts[i]["lang"] != arts[j]["lang"]
 
 
-def take(pool: list[tuple[int, int, float]], k: int, arts: list[dict], uses: Counter,
-         rng: random.Random) -> list[tuple[int, int, float]]:
+def take(
+    pool: list[tuple[int, int, float]], k: int, arts: list[dict], uses: Counter, rng: random.Random
+) -> list[tuple[int, int, float]]:
     """Pick k pairs, ~30% cross-lingual when possible, respecting the per-article cap."""
     rng.shuffle(pool)
     cross = [p for p in pool if is_cross(arts, p[0], p[1])]
@@ -140,18 +149,37 @@ def main() -> None:
     records = []
     for n, (i, j, sim, band) in enumerate(sampled, 1):
         a, b = (arts[i], arts[j]) if rng.random() < 0.5 else (arts[j], arts[i])
-        records.append({
-            "pair_id": f"{args.version}-{n:04d}", "a_id": a["id"], "b_id": b["id"],
-            "a_url": a["url"], "b_url": b["url"], "a_outlet": a["outlet_id"], "b_outlet": b["outlet_id"],
-            "langs": f"{a['lang']}-{b['lang']}", "band": band, f"sim_{STARTER_MODEL}": round(sim, 4),
-            "repeat_of": None,
-        })
+        records.append(
+            {
+                "pair_id": f"{args.version}-{n:04d}",
+                "a_id": a["id"],
+                "b_id": b["id"],
+                "a_url": a["url"],
+                "b_url": b["url"],
+                "a_outlet": a["outlet_id"],
+                "b_outlet": b["outlet_id"],
+                "langs": f"{a['lang']}-{b['lang']}",
+                "band": band,
+                f"sim_{STARTER_MODEL}": round(sim, 4),
+                "repeat_of": None,
+            }
+        )
     # repeats go at the end with sides swapped, so they're seen well after the original
     for n, orig in enumerate(rng.sample(records, N_REPEATS), len(records) + 1):
-        records.append({**orig, "pair_id": f"{args.version}-{n:04d}", "repeat_of": orig["pair_id"],
-                        "a_id": orig["b_id"], "b_id": orig["a_id"], "a_url": orig["b_url"], "b_url": orig["a_url"],
-                        "a_outlet": orig["b_outlet"], "b_outlet": orig["a_outlet"],
-                        "langs": "-".join(reversed(orig["langs"].split("-")))})
+        records.append(
+            {
+                **orig,
+                "pair_id": f"{args.version}-{n:04d}",
+                "repeat_of": orig["pair_id"],
+                "a_id": orig["b_id"],
+                "b_id": orig["a_id"],
+                "a_url": orig["b_url"],
+                "b_url": orig["a_url"],
+                "a_outlet": orig["b_outlet"],
+                "b_outlet": orig["a_outlet"],
+                "langs": "-".join(reversed(orig["langs"].split("-"))),
+            }
+        )
 
     LABELS_DIR.mkdir(exist_ok=True)
     out.write_text("".join(json.dumps(r, ensure_ascii=False) + "\n" for r in records), encoding="utf-8")

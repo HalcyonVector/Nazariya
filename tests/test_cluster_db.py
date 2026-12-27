@@ -15,11 +15,24 @@ def unit(*xs):
 
 
 def add(conn, aid, outlet, vec, hours_ago, title):
-    conn.execute(insert(articles).values(
-        id=aid, outlet_id=outlet, url=f"https://x/{aid}", title=title, discovered_at=NOW,
-        published_at=NOW - timedelta(hours=hours_ago), status="extracted", attempts=1, date_fixed=False))
-    conn.execute(insert(article_vectors).values(
-        article_id=aid, model="m", vec=cluster.to_blob(vec), text_kind="lede", created_at=NOW))
+    conn.execute(
+        insert(articles).values(
+            id=aid,
+            outlet_id=outlet,
+            url=f"https://x/{aid}",
+            title=title,
+            discovered_at=NOW,
+            published_at=NOW - timedelta(hours=hours_ago),
+            status="extracted",
+            attempts=1,
+            date_fixed=False,
+        )
+    )
+    conn.execute(
+        insert(article_vectors).values(
+            article_id=aid, model="m", vec=cluster.to_blob(vec), text_kind="lede", created_at=NOW
+        )
+    )
 
 
 def test_assign_new_creates_then_extends_events(tmp_path):

@@ -3,6 +3,7 @@
 The live check needs a disposable Postgres in NAZARIYA_TEST_PG_URL and skips without one; never point
 it at the production database.
 """
+
 import os
 
 import pytest
@@ -66,10 +67,17 @@ def test_live_postgres():
     url = os.environ["NAZARIYA_TEST_PG_URL"].replace("postgresql://", "postgresql+psycopg://", 1)
     engine = db.get_engine(url)
     with engine.connect() as conn:
-        off = conn.execute(text(
-            "SELECT c.relname FROM pg_class c JOIN pg_namespace n ON n.oid = c.relnamespace "
-            "WHERE n.nspname = 'public' AND c.relkind IN ('r','p') AND NOT c.relrowsecurity "
-            "AND pg_get_userbyid(c.relowner) = current_user")).scalars().all()
+        off = (
+            conn.execute(
+                text(
+                    "SELECT c.relname FROM pg_class c JOIN pg_namespace n ON n.oid = c.relnamespace "
+                    "WHERE n.nspname = 'public' AND c.relkind IN ('r','p') AND NOT c.relrowsecurity "
+                    "AND pg_get_userbyid(c.relowner) = current_user"
+                )
+            )
+            .scalars()
+            .all()
+        )
         assert off == []
         # the owner still reads and writes
         conn.execute(text("INSERT INTO outlets (id, name) VALUES ('rls_probe', 'x') ON CONFLICT DO NOTHING"))

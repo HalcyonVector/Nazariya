@@ -44,8 +44,14 @@ RNG = random.Random(2026)
 
 
 def _doc(r, names) -> dict:
-    return {"id": r.id, "outlet": names.get(r.outlet_id, r.outlet_id), "lang": r.lang, "title": r.title, "url": r.url,
-            "published_at": as_utc(r.published_at).isoformat() if r.published_at else None}
+    return {
+        "id": r.id,
+        "outlet": names.get(r.outlet_id, r.outlet_id),
+        "lang": r.lang,
+        "title": r.title,
+        "url": r.url,
+        "published_at": as_utc(r.published_at).isoformat() if r.published_at else None,
+    }
 
 
 def build(engine=None) -> int:
@@ -53,14 +59,27 @@ def build(engine=None) -> int:
     with engine.connect() as conn:
         names = dict(conn.execute(select(outlets.c.id, outlets.c.name)).all())
         rows = conn.execute(
-            select(articles.c.id, articles.c.outlet_id, articles.c.lang, articles.c.title, articles.c.url,
-                   articles.c.published_at, article_events.c.event_id)
+            select(
+                articles.c.id,
+                articles.c.outlet_id,
+                articles.c.lang,
+                articles.c.title,
+                articles.c.url,
+                articles.c.published_at,
+                article_events.c.event_id,
+            )
             .join(article_events, article_events.c.article_id == articles.c.id)
             .where(articles.c.title.is_not(None))
         ).all()
         ment = conn.execute(
-            select(mentions.c.article_id, mentions.c.qid, mentions.c.in_title, entities.c.type, entities.c.label_en,
-                   entities.c.description)
+            select(
+                mentions.c.article_id,
+                mentions.c.qid,
+                mentions.c.in_title,
+                entities.c.type,
+                entities.c.label_en,
+                entities.c.description,
+            )
             .join(entities, entities.c.qid == mentions.c.qid)
             .where(entities.c.type.in_(["person", "party", "state"]))
         ).all()
@@ -77,8 +96,12 @@ def build(engine=None) -> int:
         if sum(q["kind"] == "pair" and q["predicted"] for q in qs) >= PAIRS_SAME:
             break
         want_cross = RNG.random() < 0.3
-        cands = [(a, b) for i, a in enumerate(rs) for b in rs[i + 1:] if a.outlet_id != b.outlet_id
-                 and ((a.lang != b.lang) == want_cross)]
+        cands = [
+            (a, b)
+            for i, a in enumerate(rs)
+            for b in rs[i + 1 :]
+            if a.outlet_id != b.outlet_id and ((a.lang != b.lang) == want_cross)
+        ]
         if cands:
             a, b = RNG.choice(cands)
             qs.append({"kind": "pair", "predicted": True, "a": _doc(a, names), "b": _doc(b, names)})
@@ -98,8 +121,16 @@ def build(engine=None) -> int:
         RNG.shuffle(ids)
         for i, a_id in enumerate(ids):
             a = by_id[a_id]
-            b = next((by_id[x] for x in ids[i + 1:] if by_id[x].event_id != a.event_id and by_id[x].outlet_id != a.outlet_id
-                      and abs((as_utc(by_id[x].published_at) - as_utc(a.published_at)).total_seconds()) <= 48 * 3600), None)
+            b = next(
+                (
+                    by_id[x]
+                    for x in ids[i + 1 :]
+                    if by_id[x].event_id != a.event_id
+                    and by_id[x].outlet_id != a.outlet_id
+                    and abs((as_utc(by_id[x].published_at) - as_utc(a.published_at)).total_seconds()) <= 48 * 3600
+                ),
+                None,
+            )
             if b and (a.event_id, b.event_id) not in seen:
                 seen.add((a.event_id, b.event_id))
                 qs.append({"kind": "pair", "predicted": False, "a": _doc(a, names), "b": _doc(b, names)})
@@ -108,8 +139,14 @@ def build(engine=None) -> int:
     # 3. links made in headlines
     in_title = [m for m in ment if m.in_title and m.article_id in by_id]
     for m in RNG.sample(in_title, min(LINKS, len(in_title))):
-        qs.append({"kind": "link", "predicted": True, "a": _doc(by_id[m.article_id], names),
-                   "entity": {"qid": m.qid, "type": m.type, "label": m.label_en, "description": m.description}})
+        qs.append(
+            {
+                "kind": "link",
+                "predicted": True,
+                "a": _doc(by_id[m.article_id], names),
+                "entity": {"qid": m.qid, "type": m.type, "label": m.label_en, "description": m.description},
+            }
+        )
 
     RNG.shuffle(qs)
     for i, q in enumerate(qs, 1):
@@ -139,7 +176,9 @@ def serve(port: int = 8770, open_browser: bool = True) -> None:
                 return self._send(200, STATIC.read_bytes(), "text/html")
             if self.path == "/api/session":
                 answers = {a["qid"]: a["answer"] for a in _read(ANSWERS)}
-                return self._send(200, json.dumps({"questions": _read(QUESTIONS), "answers": answers}, ensure_ascii=False))
+                return self._send(
+                    200, json.dumps({"questions": _read(QUESTIONS), "answers": answers}, ensure_ascii=False)
+                )
             self._send(404, "{}")
 
         def do_POST(self):
@@ -181,15 +220,21 @@ def score() -> str:
     same = [v for q, v in got if q["kind"] == "pair" and q["predicted"]]
     apart = [v for q, v in got if q["kind"] == "pair" and not q["predicted"]]
     links = [v for q, v in got if q["kind"] == "link"]
-    lines = ["# Human labelling session v2", "",
-             f"{len(ans)} of {len(qs)} questions answered ({sum(v == 'unsure' for v in ans.values())} marked can't tell).", "",
-             "| measure | value |", "|---|---|",
-             f"| Clustering precision: 'same event' calls a human agrees with | {_wilson(sum(v == 'yes' for v in same), len(same))} |",
-             f"| Look-alikes kept apart that were really one event (missed merges) | {_wilson(sum(v == 'yes' for v in apart), len(apart))} |",
-             f"| Entity-link precision in headlines | {_wilson(sum(v == 'yes' for v in links), len(links))} |", "",
-             "Pairs the clustering joined were sampled from events three or more outlets covered; look-alikes are "
-             "different events within 48 hours naming the same person, party or state. These are checks of the "
-             "production pipeline, not of the earlier LLM silver labels."]
+    lines = [
+        "# Human labelling session v2",
+        "",
+        f"{len(ans)} of {len(qs)} questions answered ({sum(v == 'unsure' for v in ans.values())} marked can't tell).",
+        "",
+        "| measure | value |",
+        "|---|---|",
+        f"| Clustering precision: 'same event' calls a human agrees with | {_wilson(sum(v == 'yes' for v in same), len(same))} |",
+        f"| Look-alikes kept apart that were really one event (missed merges) | {_wilson(sum(v == 'yes' for v in apart), len(apart))} |",
+        f"| Entity-link precision in headlines | {_wilson(sum(v == 'yes' for v in links), len(links))} |",
+        "",
+        "Pairs the clustering joined were sampled from events three or more outlets covered; look-alikes are "
+        "different events within 48 hours naming the same person, party or state. These are checks of the "
+        "production pipeline, not of the earlier LLM silver labels.",
+    ]
     REPORT.write_text("\n".join(lines) + "\n", encoding="utf-8")
     return "\n".join(lines)
 

@@ -93,12 +93,22 @@ class Prober:
 
     async def check(self, o: dict, kind: str, url: str, origin: str, now: float) -> SourceCheck:
         res = await fetch_source(self.fetcher, kind, url, user_agent_for(o))
-        sc = SourceCheck(url=url, kind=kind, origin=origin, ok=res.ok, status=res.status,
-                         error=res.error, resolved_url=res.resolved_url)
+        sc = SourceCheck(
+            url=url,
+            kind=kind,
+            origin=origin,
+            ok=res.ok,
+            status=res.status,
+            error=res.error,
+            resolved_url=res.resolved_url,
+        )
         if res.ok and kind != "gnews":  # gnews links are Google redirects
             rewrites = o.get("rewrite_hosts") or {}
-            res.items = [i for i in res.items
-                         if in_scope(rewrite_host(i.url, rewrites), o["homepage"], o.get("extra_hosts") or ())]
+            res.items = [
+                i
+                for i in res.items
+                if in_scope(rewrite_host(i.url, rewrites), o["homepage"], o.get("extra_hosts") or ())
+            ]
             if not res.items:
                 sc.ok, sc.error = False, "no in-scope items"
         if not sc.ok:
@@ -148,8 +158,14 @@ class Prober:
     async def probe(self, o: dict) -> OutletResult:
         now = time.time()
         ua = user_agent_for(o)
-        res = OutletResult(id=o["id"], name=o["name"], lang=o["lang"], role=o["role"],
-                           mvp=bool(o.get("mvp")), user_agent=o.get("user_agent", "bot"))
+        res = OutletResult(
+            id=o["id"],
+            name=o["name"],
+            lang=o["lang"],
+            role=o["role"],
+            mvp=bool(o.get("mvp")),
+            user_agent=o.get("user_agent", "bot"),
+        )
         homepage = o["homepage"]
         base = f"{urlparse(homepage).scheme}://{urlparse(homepage).netloc}"
 

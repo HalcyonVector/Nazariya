@@ -46,8 +46,11 @@ def due(engine, now: datetime, per_run: int = PER_RUN) -> list:
         seen = {r.article_id: r for r in conn.execute(select(removals))}
         rows = conn.execute(
             select(articles.c.id, articles.c.outlet_id, articles.c.url, articles.c.title, articles.c.published_at)
-            .where(articles.c.status == "extracted", articles.c.published_at <= now - MIN_AGE,
-                   articles.c.published_at >= now - MAX_AGE)
+            .where(
+                articles.c.status == "extracted",
+                articles.c.published_at <= now - MIN_AGE,
+                articles.c.published_at >= now - MAX_AGE,
+            )
             .order_by(articles.c.published_at.desc())
         ).all()
     picked, per_outlet = [], defaultdict(int)
@@ -97,9 +100,20 @@ async def check(engine, now: datetime | None = None, per_run: int = PER_RUN) -> 
             first = first or now
         else:
             first = None  # back again: a blip, not a removal
-        out.append({"article_id": r.id, "outlet_id": r.outlet_id, "url": r.url, "title": r.title,
-                    "published_at": as_utc(r.published_at), "status": status, "first_gone_at": first,
-                    "confirmed_at": conf, "last_checked_at": now, "checks": (s.checks if s else 0) + 1})
+        out.append(
+            {
+                "article_id": r.id,
+                "outlet_id": r.outlet_id,
+                "url": r.url,
+                "title": r.title,
+                "published_at": as_utc(r.published_at),
+                "status": status,
+                "first_gone_at": first,
+                "confirmed_at": conf,
+                "last_checked_at": now,
+                "checks": (s.checks if s else 0) + 1,
+            }
+        )
     with engine.begin() as conn:
         upsert(conn, removals, out, ["article_id"])
     return {"checked": len(out), "gone_now": gone, "confirmed": confirmed}

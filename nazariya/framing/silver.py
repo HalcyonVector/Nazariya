@@ -78,9 +78,13 @@ def draw_sample(seed: int) -> None:
             .join(article_events, article_events.c.article_id == articles.c.id)
             .join(events, events.c.id == article_events.c.event_id)
             .join(article_text, article_text.c.article_id == articles.c.id)
-            .where(events.c.n_outlets >= MIN_OUTLETS, articles.c.status == "extracted",
-                   articles.c.syndicated_of.is_(None), articles.c.agency.is_(None),
-                   articles.c.lang.in_(["en", "hi"]))
+            .where(
+                events.c.n_outlets >= MIN_OUTLETS,
+                articles.c.status == "extracted",
+                articles.c.syndicated_of.is_(None),
+                articles.c.agency.is_(None),
+                articles.c.lang.in_(["en", "hi"]),
+            )
         ).all()
     by_event: dict[int, list] = defaultdict(list)
     for r in rows:
@@ -100,15 +104,17 @@ def draw_sample(seed: int) -> None:
         if len(chosen) >= TARGET:
             break
     SAMPLE.write_text("".join(json.dumps(c) + "\n" for c in chosen), encoding="utf-8")
-    print(f"{len(chosen)} articles from {len({c['event_id'] for c in chosen})} events, "
-          f"{len(per_outlet)} outlets, langs {Counter(c['lang'] for c in chosen)} → {SAMPLE.relative_to(ROOT)}")
+    print(
+        f"{len(chosen)} articles from {len({c['event_id'] for c in chosen})} events, "
+        f"{len(per_outlet)} outlets, langs {Counter(c['lang'] for c in chosen)} → {SAMPLE.relative_to(ROOT)}"
+    )
 
 
 def load_items(ids: list[int]) -> dict[int, dict]:
     out: dict[int, dict] = {}
     with get_engine().connect() as conn:
         for i in range(0, len(ids), 500):
-            chunk = ids[i:i + 500]
+            chunk = ids[i : i + 500]
             for r in conn.execute(
                 select(articles.c.id, articles.c.title, article_text.c.text)
                 .join(article_text, article_text.c.article_id == articles.c.id)
@@ -134,11 +140,20 @@ def validate(out: dict, target_ids: set[str]) -> dict:
     stances = []
     for s in out.get("stances") or []:
         if s.get("id") in target_ids and s.get("stance") in STANCES:
-            stances.append({"qid": s["id"], "stance": s["stance"],
-                             "basis": s.get("basis") if s.get("basis") in BASES else None,
-                             "evidence": str(s.get("evidence", ""))[:160]})
-    return {"primary": primary, "secondary": secondary,
-            "frame_evidence": str(out.get("frame_evidence", ""))[:160], "stances": stances}
+            stances.append(
+                {
+                    "qid": s["id"],
+                    "stance": s["stance"],
+                    "basis": s.get("basis") if s.get("basis") in BASES else None,
+                    "evidence": str(s.get("evidence", ""))[:160],
+                }
+            )
+    return {
+        "primary": primary,
+        "secondary": secondary,
+        "frame_evidence": str(out.get("frame_evidence", ""))[:160],
+        "stances": stances,
+    }
 
 
 def label(labeller_name: str, limit: int | None) -> None:
@@ -147,8 +162,10 @@ def label(labeller_name: str, limit: int | None) -> None:
     done = {r["article_id"] for r in read_jsonl(out_path)}
     todo = [s for s in sample if s["article_id"] not in done][:limit]
     labeller = Labeller(labeller_name)
-    print(f"{len(sample)} sampled, {len(done)} done, {len(todo)} to go · "
-          + ", ".join(f"{h.provider}/{h.model}" for h in labeller.hosts))
+    print(
+        f"{len(sample)} sampled, {len(done)} done, {len(todo)} to go · "
+        + ", ".join(f"{h.provider}/{h.model}" for h in labeller.hosts)
+    )
     items = load_items([s["article_id"] for s in todo])
     t0 = time.monotonic()
     with out_path.open("a", encoding="utf-8") as f:
@@ -168,10 +185,20 @@ def label(labeller_name: str, limit: int | None) -> None:
             except (ValueError, KeyError, TypeError, json.JSONDecodeError) as e:
                 print(f"  {s['article_id']}: unusable response ({e})", file=sys.stderr)
                 continue
-            f.write(json.dumps({"article_id": s["article_id"], **rec, "provider": host.provider,
-                                "model": host.model, "prompt_version": PROMPT_VERSION,
-                                "created_at": datetime.now(timezone.utc).isoformat(timespec="seconds")},
-                               ensure_ascii=False) + "\n")
+            f.write(
+                json.dumps(
+                    {
+                        "article_id": s["article_id"],
+                        **rec,
+                        "provider": host.provider,
+                        "model": host.model,
+                        "prompt_version": PROMPT_VERSION,
+                        "created_at": datetime.now(timezone.utc).isoformat(timespec="seconds"),
+                    },
+                    ensure_ascii=False,
+                )
+                + "\n"
+            )
             f.flush()
             if n % 25 == 0 or n == len(todo):
                 print(f"  {n}/{len(todo)} ({n / (time.monotonic() - t0) * 60:.1f}/min)", flush=True)

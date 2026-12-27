@@ -12,8 +12,7 @@ BOT_UA = "NazariyaBot/0.1 (research project; coverage analysis; respects robots.
 # Only for outlets whose CDN rejects any non-browser UA (set `user_agent: browser` in
 # config/outlets.yaml). robots.txt rules are still obeyed for our bot token.
 BROWSER_UA = (
-    "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 "
-    "(KHTML, like Gecko) Chrome/130.0.0.0 Safari/537.36"
+    "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/130.0.0.0 Safari/537.36"
 )
 ROBOTS_TOKEN = "NazariyaBot"
 

@@ -61,8 +61,18 @@ def sparql(client: httpx.Client, query: str) -> list[dict]:
 
 
 def search(client: httpx.Client, name: str) -> list[dict]:
-    r = client.get(API, params={"action": "wbsearchentities", "search": name, "language": "en",
-                                "type": "item", "limit": 5, "format": "json"}, headers=UA)
+    r = client.get(
+        API,
+        params={
+            "action": "wbsearchentities",
+            "search": name,
+            "language": "en",
+            "type": "item",
+            "limit": 5,
+            "format": "json",
+        },
+        headers=UA,
+    )
     r.raise_for_status()
     return r.json().get("search", [])
 
@@ -70,9 +80,17 @@ def search(client: httpx.Client, name: str) -> list[dict]:
 def fetch_details(client: httpx.Client, qids: list[str]) -> dict[str, dict]:
     out = {}
     for i in range(0, len(qids), 50):
-        r = client.get(API, params={"action": "wbgetentities", "ids": "|".join(qids[i:i + 50]),
-                                    "props": "labels|aliases|descriptions|sitelinks",
-                                    "languages": "|".join(FETCH_LANGS), "format": "json"}, headers=UA)
+        r = client.get(
+            API,
+            params={
+                "action": "wbgetentities",
+                "ids": "|".join(qids[i : i + 50]),
+                "props": "labels|aliases|descriptions|sitelinks",
+                "languages": "|".join(FETCH_LANGS),
+                "format": "json",
+            },
+            headers=UA,
+        )
         r.raise_for_status()
         out.update(r.json()["entities"])
         time.sleep(0.2)
@@ -92,11 +110,15 @@ def main() -> None:
     for etype, items in extra.items():
         for it in items:
             hits = search(client, it["name"])
-            ok = lambda d: re.search(it["expect"], d, re.I) and not (it.get("reject") and re.search(it["reject"], d, re.I))
+            ok = lambda d: (
+                re.search(it["expect"], d, re.I) and not (it.get("reject") and re.search(it["reject"], d, re.I))
+            )
             match = next((h for h in hits if ok(h.get("description", ""))), None)
             if match is None:
-                raise SystemExit(f"no Wikidata match for {it['name']!r} with {it['expect']!r} in its description: "
-                                 + "; ".join(f"{h['id']} {h.get('description', '')}" for h in hits))
+                raise SystemExit(
+                    f"no Wikidata match for {it['name']!r} with {it['expect']!r} in its description: "
+                    + "; ".join(f"{h['id']} {h.get('description', '')}" for h in hits)
+                )
             types[match["id"]] = etype
             print(f"  {etype:15s} {it['name']:40s} → {match['id']}  ({match.get('description', '')})")
 
@@ -112,12 +134,17 @@ def main() -> None:
             continue
         aliases = {l: {a["value"] for a in d.get("aliases", {}).get(l, [])} for l in FETCH_LANGS}
         aliases["en"] |= aliases.pop("mul")
-        rows.append({
-            "qid": qid, "type": etype, "label_en": labels["en"], "label_hi": labels["hi"],
-            "description": d.get("descriptions", {}).get("en", {}).get("value", ""),
-            "sitelinks": len(d.get("sitelinks", {})),
-            "aliases": {l: sorted(aliases[l]) for l in LANGS},
-        })
+        rows.append(
+            {
+                "qid": qid,
+                "type": etype,
+                "label_en": labels["en"],
+                "label_hi": labels["hi"],
+                "description": d.get("descriptions", {}).get("en", {}).get("value", ""),
+                "sitelinks": len(d.get("sitelinks", {})),
+                "aliases": {l: sorted(aliases[l]) for l in LANGS},
+            }
+        )
     extra_aliases = yaml.safe_load((CONFIG / "entities" / "aliases_extra.yaml").read_text(encoding="utf-8")) or {}
     by_label = {r["label_en"]: r for r in rows}
     for label, langs in extra_aliases.items():

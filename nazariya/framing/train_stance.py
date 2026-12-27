@@ -47,8 +47,17 @@ def load_dataset(train_labeller: str, ref_labeller: str):
         if not it:
             return []
         body = " ".join(it["text"][:INPUT_CHARS].split())
-        return [(aid, f"{names.get(s['qid'], s['qid'])} | {it['title']}\n{body}", STANCES.index(s["stance"]),
-                 sample[aid]["lang"], s["qid"]) for s in rec["stances"] if s["qid"] in names]
+        return [
+            (
+                aid,
+                f"{names.get(s['qid'], s['qid'])} | {it['title']}\n{body}",
+                STANCES.index(s["stance"]),
+                sample[aid]["lang"],
+                s["qid"],
+            )
+            for s in rec["stances"]
+            if s["qid"] in names
+        ]
 
     split = {"train": [], "val": [], "ref": []}
     for aid, rec in ref.items():
@@ -62,9 +71,12 @@ def load_dataset(train_labeller: str, ref_labeller: str):
 
 def score(pred: np.ndarray, data) -> dict:
     y = np.array([d[2] for d in data])
-    return {"n": len(data), "acc": float(accuracy_score(y, pred)),
-            "macro_f1_3": float(f1_score(y, pred, labels=MAIN, average="macro", zero_division=0)),
-            "dist": {STANCES[k]: int((y == k).sum()) for k in range(len(STANCES))}}
+    return {
+        "n": len(data),
+        "acc": float(accuracy_score(y, pred)),
+        "macro_f1_3": float(f1_score(y, pred, labels=MAIN, average="macro", zero_division=0)),
+        "dist": {STANCES[k]: int((y == k).sum()) for k in range(len(STANCES))},
+    }
 
 
 def run_tfidf(split):
@@ -97,7 +109,7 @@ def run_transformer(key: str, split, epochs: int, batch: int, lr: float):
         out = []
         with torch.no_grad():
             for i in range(0, len(data), 64):
-                enc = encode(data[i:i + 64])
+                enc = encode(data[i : i + 64])
                 with torch.autocast(dev, dtype=torch.float16, enabled=dev == "cuda"):
                     out.append(model(**{k: v.to(dev) for k, v in enc.items()}).logits.float().argmax(1).cpu().numpy())
         return np.concatenate(out)
@@ -114,7 +126,7 @@ def run_transformer(key: str, split, epochs: int, batch: int, lr: float):
         t0 = time.monotonic()
         order = rng.permutation(len(train))
         for i in range(0, len(order), batch):
-            data = [train[j] for j in order[i:i + batch]]
+            data = [train[j] for j in order[i : i + batch]]
             enc = encode(data)
             y = torch.tensor([d[2] for d in data], device=dev)
             with torch.autocast(dev, dtype=torch.float16, enabled=dev == "cuda"):
@@ -125,8 +137,11 @@ def run_transformer(key: str, split, epochs: int, batch: int, lr: float):
             scaler.update()
             sched.step()
         val = score(predict(split["val"]), split["val"])
-        print(f"  {key} epoch {ep + 1}: val acc {val['acc']:.3f} macro-F1(3) {val['macro_f1_3']:.3f} "
-              f"({time.monotonic() - t0:.0f}s)", flush=True)
+        print(
+            f"  {key} epoch {ep + 1}: val acc {val['acc']:.3f} macro-F1(3) {val['macro_f1_3']:.3f} "
+            f"({time.monotonic() - t0:.0f}s)",
+            flush=True,
+        )
         if val["macro_f1_3"] > best:
             best, best_state = val["macro_f1_3"], {k: v.detach().cpu().clone() for k, v in model.state_dict().items()}
     model.load_state_dict(best_state)
@@ -154,7 +169,9 @@ def main() -> None:
     results = {}
     for key in args.models.split(","):
         print(f"== {key}")
-        results[key] = run_tfidf(split) if key == "tfidf" else run_transformer(key, split, args.epochs, args.batch, args.lr)
+        results[key] = (
+            run_tfidf(split) if key == "tfidf" else run_transformer(key, split, args.epochs, args.batch, args.lr)
+        )
         print(f"   val {results[key][0]}\n   ref {results[key][1]}")
     lines = [
         "# Entity stance classifier evaluation",
@@ -170,8 +187,13 @@ def main() -> None:
         "|---|---|---|---|---|",
     ]
     for key, (val, ref) in results.items():
-        lines.append(f"| {key} | {val['acc']:.3f} | {val['macro_f1_3']:.3f} | {ref['acc']:.3f} | {ref['macro_f1_3']:.3f} |")
-    lines += ["", f"Label distribution (train silver): {split and {s: sum(1 for d in split['train'] if d[2] == i) for i, s in enumerate(STANCES)}}"]
+        lines.append(
+            f"| {key} | {val['acc']:.3f} | {val['macro_f1_3']:.3f} | {ref['acc']:.3f} | {ref['macro_f1_3']:.3f} |"
+        )
+    lines += [
+        "",
+        f"Label distribution (train silver): {split and {s: sum(1 for d in split['train'] if d[2] == i) for i, s in enumerate(STANCES)}}",
+    ]
     (ROOT / "reports" / "stance_eval.md").write_text("\n".join(lines) + "\n", encoding="utf-8")
     print("→ reports/stance_eval.md")
 

@@ -46,8 +46,9 @@ def sample(n: int, seed: int) -> list:
         rows = conn.execute(
             select(articles.c.id, articles.c.lang, articles.c.title, article_text.c.text)
             .join(article_text, article_text.c.article_id == articles.c.id)
-            .where(articles.c.status == "extracted", articles.c.published_at >= since,
-                   articles.c.lang.in_(["en", "hi"]))
+            .where(
+                articles.c.status == "extracted", articles.c.published_at >= since, articles.c.lang.in_(["en", "hi"])
+            )
         ).all()
     rng = random.Random(seed)
     out = []
@@ -73,9 +74,12 @@ def main() -> None:
     for a in arts:
         excerpt = (a.text or "")[:EXCERPT]
         links = linker.link(a.title, excerpt)
-        listed = {q: f"{linker.entities[q]['label_en']} ({linker.entities[q].get('description', '')[:60]})" for q in links}
-        user = (f"Headline: {a.title}\nExcerpt: {' '.join(excerpt.split())}\n\nLinked entities:\n"
-                + ("\n".join(f"{q}: {d}" for q, d in listed.items()) or "(none)"))
+        listed = {
+            q: f"{linker.entities[q]['label_en']} ({linker.entities[q].get('description', '')[:60]})" for q in links
+        }
+        user = f"Headline: {a.title}\nExcerpt: {' '.join(excerpt.split())}\n\nLinked entities:\n" + (
+            "\n".join(f"{q}: {d}" for q, d in listed.items()) or "(none)"
+        )
         try:
             out, _ = judge.chat_json(SYSTEM, user, max_tokens=600)
         except AllHostsExhausted:
@@ -112,8 +116,11 @@ def main() -> None:
         p = c["links_correct"] / c["links_judged"] if c["links_judged"] else float("nan")
         found = c["links_correct"]
         r = found / (found + c["missed_in_table"]) if found + c["missed_in_table"] else float("nan")
-        cov = (found + c["missed_in_table"]) / (found + c["missed_in_table"] + c["not_in_table"]) \
-            if found + c["missed_in_table"] + c["not_in_table"] else float("nan")
+        cov = (
+            (found + c["missed_in_table"]) / (found + c["missed_in_table"] + c["not_in_table"])
+            if found + c["missed_in_table"] + c["not_in_table"]
+            else float("nan")
+        )
         keys = ("links_judged", "links_correct", "missed_in_table", "not_in_table")
         return {"precision": p, "recall_vs_table": r, "table_coverage": cov, **{k: c[k] for k in keys}}
 
@@ -133,8 +140,10 @@ def main() -> None:
         "|---|---|---|---|---|---|---|",
     ]
     for name, m in rows.items():
-        lines.append(f"| {name} | {m['precision']:.3f} | {m['recall_vs_table']:.3f} | {m['table_coverage']:.3f} | "
-                     f"{m['links_judged']} | {m['missed_in_table']} | {m['not_in_table']} |")
+        lines.append(
+            f"| {name} | {m['precision']:.3f} | {m['recall_vs_table']:.3f} | {m['table_coverage']:.3f} | "
+            f"{m['links_judged']} | {m['missed_in_table']} | {m['not_in_table']} |"
+        )
     lines += [
         "",
         "- **precision**: share of the linker's links the judge confirms.",
@@ -153,9 +162,13 @@ def main() -> None:
     ]
     (ROOT / "reports" / "entities_eval.md").write_text("\n".join(lines) + "\n", encoding="utf-8")
     (ROOT / "data" / "eval").mkdir(parents=True, exist_ok=True)
-    (ROOT / "data" / "eval" / "entities_eval.json").write_text(json.dumps(rows, default=float, indent=1), encoding="utf-8")
+    (ROOT / "data" / "eval" / "entities_eval.json").write_text(
+        json.dumps(rows, default=float, indent=1), encoding="utf-8"
+    )
     for name, m in rows.items():
-        print(f"{name:8s} P={m['precision']:.3f} R(table)={m['recall_vs_table']:.3f} coverage={m['table_coverage']:.3f}")
+        print(
+            f"{name:8s} P={m['precision']:.3f} R(table)={m['recall_vs_table']:.3f} coverage={m['table_coverage']:.3f}"
+        )
     print("→ reports/entities_eval.md")
 
 

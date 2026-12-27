@@ -31,8 +31,20 @@ from sqlalchemy import delete, func, select
 from sqlalchemy.engine import Engine
 
 from .db import (
-    PINNED_UNTIL, article_events, article_frames, article_text, article_vectors, articles, copies, coverage,
-    event_facts, events, fetch_runs, get_engine, removals, runs,
+    PINNED_UNTIL,
+    article_events,
+    article_frames,
+    article_text,
+    article_vectors,
+    articles,
+    copies,
+    coverage,
+    event_facts,
+    events,
+    fetch_runs,
+    get_engine,
+    removals,
+    runs,
 )
 
 RETAIN_DAYS = 8
@@ -73,44 +85,72 @@ def run(dry_run: bool = False, now: datetime | None = None, engine: Engine | Non
     t0 = time.monotonic()
     out = {}
     out["articles"] = _delete_in_batches(
-        engine, articles, articles.c.id,
-        (articles.c.published_at < now - timedelta(days=RETAIN_DAYS)) & articles.c.id.not_in(_pinned()), dry_run)
+        engine,
+        articles,
+        articles.c.id,
+        (articles.c.published_at < now - timedelta(days=RETAIN_DAYS)) & articles.c.id.not_in(_pinned()),
+        dry_run,
+    )
     out["old_text"] = _delete_in_batches(
-        engine, article_text, article_text.c.article_id,
+        engine,
+        article_text,
+        article_text.c.article_id,
         (article_text.c.expires_at < PINNED_UNTIL)
-        & article_text.c.article_id.in_(select(articles.c.id).where(articles.c.published_at < now - timedelta(days=TEXT_DAYS))),
-        dry_run)
-    open_reps = select(events.c.rep_article_id).where(events.c.centroid.is_not(None),
-                                                      events.c.rep_article_id.is_not(None))
+        & article_text.c.article_id.in_(
+            select(articles.c.id).where(articles.c.published_at < now - timedelta(days=TEXT_DAYS))
+        ),
+        dry_run,
+    )
+    open_reps = select(events.c.rep_article_id).where(
+        events.c.centroid.is_not(None), events.c.rep_article_id.is_not(None)
+    )
     out["used_vectors"] = _delete_in_batches(
-        engine, article_vectors, article_vectors.c.article_id,
+        engine,
+        article_vectors,
+        article_vectors.c.article_id,
         (article_vectors.c.created_at < now - timedelta(hours=VECTOR_MIN_AGE_H))
         & article_vectors.c.article_id.in_(select(article_events.c.article_id))
         & article_vectors.c.article_id.in_(select(article_frames.c.article_id))
-        & article_vectors.c.article_id.not_in(open_reps), dry_run)
+        & article_vectors.c.article_id.not_in(open_reps),
+        dry_run,
+    )
     out["events"] = _delete_in_batches(
-        engine, events, events.c.id, events.c.last_seen < now - timedelta(days=RETAIN_DAYS), dry_run)
+        engine, events, events.c.id, events.c.last_seen < now - timedelta(days=RETAIN_DAYS), dry_run
+    )
     out["event_facts"] = _delete_in_batches(
-        engine, event_facts, event_facts.c.event_id,
+        engine,
+        event_facts,
+        event_facts.c.event_id,
         (event_facts.c.first_seen < now - timedelta(days=FACT_DAYS))
-        | ((event_facts.c.n_outlets <= 1) & (event_facts.c.first_seen < now - timedelta(days=SINGLE_DAYS))), dry_run)
+        | ((event_facts.c.n_outlets <= 1) & (event_facts.c.first_seen < now - timedelta(days=SINGLE_DAYS))),
+        dry_run,
+    )
     # coverage rows are written with their event's facts; drop the ones whose facts are gone
     if not dry_run:
         with engine.begin() as conn:
-            out["coverage"] = conn.execute(delete(coverage).where(
-                coverage.c.event_id.not_in(select(event_facts.c.event_id)))).rowcount
+            out["coverage"] = conn.execute(
+                delete(coverage).where(coverage.c.event_id.not_in(select(event_facts.c.event_id)))
+            ).rowcount
     out["copies"] = _delete_in_batches(
-        engine, copies, copies.c.article_id, copies.c.published_at < now - timedelta(days=FACT_DAYS), dry_run)
+        engine, copies, copies.c.article_id, copies.c.published_at < now - timedelta(days=FACT_DAYS), dry_run
+    )
     out["rechecks"] = _delete_in_batches(
-        engine, removals, removals.c.article_id,
-        removals.c.confirmed_at.is_(None) & (removals.c.last_checked_at < now - timedelta(days=FACT_DAYS)), dry_run)
+        engine,
+        removals,
+        removals.c.article_id,
+        removals.c.confirmed_at.is_(None) & (removals.c.last_checked_at < now - timedelta(days=FACT_DAYS)),
+        dry_run,
+    )
     out["fetch_runs"] = _delete_in_batches(
-        engine, fetch_runs, fetch_runs.c.id, fetch_runs.c.fetched_at < now - timedelta(days=FETCH_RUN_DAYS), dry_run)
+        engine, fetch_runs, fetch_runs.c.id, fetch_runs.c.fetched_at < now - timedelta(days=FETCH_RUN_DAYS), dry_run
+    )
     out["runs"] = _delete_in_batches(
-        engine, runs, runs.c.id, runs.c.started_at < now - timedelta(days=RUN_DAYS), dry_run)
+        engine, runs, runs.c.id, runs.c.started_at < now - timedelta(days=RUN_DAYS), dry_run
+    )
     with engine.connect() as conn:
-        out["pinned_articles_kept"] = conn.execute(select(func.count()).select_from(article_text).where(
-            article_text.c.expires_at >= PINNED_UNTIL)).scalar()
+        out["pinned_articles_kept"] = conn.execute(
+            select(func.count()).select_from(article_text).where(article_text.c.expires_at >= PINNED_UNTIL)
+        ).scalar()
     out["dry_run"] = dry_run
     out["seconds"] = round(time.monotonic() - t0, 1)
     return out

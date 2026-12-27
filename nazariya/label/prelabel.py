@@ -59,8 +59,10 @@ def render(doc: dict | None, side: str) -> str:
     if not doc:
         return f"Article {side}: (missing)"
     excerpt = " ".join(doc["excerpt"][:LLM_EXCERPT].split())
-    return (f"Article {side}\nOutlet: {doc['outlet']} | Published: {doc['published']} | Language: {doc['lang']}\n"
-            f"Headline: {doc['title']}\nOpening: {excerpt}")
+    return (
+        f"Article {side}\nOutlet: {doc['outlet']} | Published: {doc['published']} | Language: {doc['lang']}\n"
+        f"Headline: {doc['title']}\nOpening: {excerpt}"
+    )
 
 
 def output_path(pairs_path: Path, labeller: str) -> Path:
@@ -96,11 +98,16 @@ def prelabel(pairs_path: Path, labeller_name: str, limit: int | None = None, onl
             except (ValueError, KeyError, TypeError, json.JSONDecodeError) as e:
                 print(f"  {p['pair_id']}: unusable response ({e}); skipping, re-run to retry", file=sys.stderr)
                 continue
-            rec = {"pair_id": p["pair_id"], "label": label,
-                   "confidence": round(float(out.get("confidence") or 0), 2),
-                   "reason": str(out.get("reason", ""))[:200], "provider": host.provider, "model": host.model,
-                   "prompt_version": PROMPT_VERSION,
-                   "created_at": datetime.now(timezone.utc).isoformat(timespec="seconds")}
+            rec = {
+                "pair_id": p["pair_id"],
+                "label": label,
+                "confidence": round(float(out.get("confidence") or 0), 2),
+                "reason": str(out.get("reason", ""))[:200],
+                "provider": host.provider,
+                "model": host.model,
+                "prompt_version": PROMPT_VERSION,
+                "created_at": datetime.now(timezone.utc).isoformat(timespec="seconds"),
+            }
             f.write(json.dumps(rec, ensure_ascii=False) + "\n")
             f.flush()
             if n % 20 == 0 or n == len(todo):
@@ -133,17 +140,25 @@ def select_review(pairs_path: Path, target: int, blind: int, repeats: int, seed:
     # 1. self-consistency: originals that have a swapped repeat; original and repeat are both blind
     repeat_of = {p["repeat_of"]: pid for pid, p in pairs.items() if p["repeat_of"]}
     rep_origs = [o for o in repeat_of if o in human]
-    rep_origs += rng.sample([o for o in repeat_of if o in llm and o not in human],
-                            k=min(repeats, sum(1 for o in repeat_of if o in llm and o not in human)))
+    rep_origs += rng.sample(
+        [o for o in repeat_of if o in llm and o not in human],
+        k=min(repeats, sum(1 for o in repeat_of if o in llm and o not in human)),
+    )
     rep_origs = rep_origs[:repeats]
     add(rep_origs, len(rep_origs))
     # 2. the LLM itself is unsure
     low = [pid for pid in originals if pid in llm and (llm[pid]["label"] == "unsure" or llm[pid]["confidence"] < 0.75)]
     add(low, 50)
     # 3. LLM label contradicts embedding similarity: the most informative pairs to check
-    surprising = [pid for pid in originals if pid in llm and (
-        (llm[pid]["label"] == "same_event" and pairs[pid]["band"] in ("random", "nn1", "nn2"))
-        or (llm[pid]["label"] == "unrelated" and pairs[pid]["band"] == "nn5"))]
+    surprising = [
+        pid
+        for pid in originals
+        if pid in llm
+        and (
+            (llm[pid]["label"] == "same_event" and pairs[pid]["band"] in ("random", "nn1", "nn2"))
+            or (llm[pid]["label"] == "unrelated" and pairs[pid]["band"] == "nn5")
+        )
+    ]
     add(surprising, 25)
     # 4. extra cross-lingual pairs, 5. random fill
     cross = [pid for pid in originals if pid in llm and pairs[pid]["langs"] in ("en-hi", "hi-en")]
@@ -157,13 +172,18 @@ def select_review(pairs_path: Path, target: int, blind: int, repeats: int, seed:
     rep = [repeat_of[o] for o in rep_origs]
     queue = chosen + rep  # repeats last, long after their originals
     out = sibling(pairs_path, "review.json")
-    out.write_text(json.dumps({"queue": queue, "blind": sorted(blind_ids | set(rep)), "seed": seed}, indent=1),
-                   encoding="utf-8")
-    print(f"review queue: {len(queue)} pairs ({len(chosen)} originals incl. {len(human & set(chosen))} already "
-          f"labelled, {len(rep)} blind repeats); {len(blind_ids)} originals shown without the LLM suggestion "
-          f"→ {out.relative_to(ROOT)}")
-    print(f"  low-confidence: {len(low)} · label/similarity contradictions: {len(surprising)} · "
-          f"cross-lingual in queue: {sum(pairs[p]['langs'] in ('en-hi', 'hi-en') for p in chosen)}")
+    out.write_text(
+        json.dumps({"queue": queue, "blind": sorted(blind_ids | set(rep)), "seed": seed}, indent=1), encoding="utf-8"
+    )
+    print(
+        f"review queue: {len(queue)} pairs ({len(chosen)} originals incl. {len(human & set(chosen))} already "
+        f"labelled, {len(rep)} blind repeats); {len(blind_ids)} originals shown without the LLM suggestion "
+        f"→ {out.relative_to(ROOT)}"
+    )
+    print(
+        f"  low-confidence: {len(low)} · label/similarity contradictions: {len(surprising)} · "
+        f"cross-lingual in queue: {sum(pairs[p]['langs'] in ('en-hi', 'hi-en') for p in chosen)}"
+    )
 
 
 def main() -> None:

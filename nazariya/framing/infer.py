@@ -54,21 +54,38 @@ def run(limit: int | None = None) -> dict:
             select(article_vectors.c.article_id, article_vectors.c.vec)
             .join(articles, articles.c.id == article_vectors.c.article_id)
             .outerjoin(article_frames, article_frames.c.article_id == article_vectors.c.article_id)
-            .where(article_vectors.c.model == "bge-m3", articles.c.published_at >= now - WINDOW,
-                   or_(article_frames.c.article_id.is_(None), article_frames.c.model != model.version))
+            .where(
+                article_vectors.c.model == "bge-m3",
+                articles.c.published_at >= now - WINDOW,
+                or_(article_frames.c.article_id.is_(None), article_frames.c.model != model.version),
+            )
             .limit(limit)
         ).all()
     for start in range(0, len(rows), CHUNK):
-        chunk = rows[start:start + CHUNK]
+        chunk = rows[start : start + CHUNK]
         primary, scores = model.predict(np.stack([from_blob(r.vec) for r in chunk]))
         with engine.begin() as conn:
-            upsert(conn, article_frames, [
-                {"article_id": r.article_id, "primary_frame": p,
-                 # top 3 only: the full score dict was ~440 bytes a row, the primary frame is what is used
-                 "scores": dict(sorted(((f, round(float(x), 3)) for f, x in zip(model.frames, s) if x >= 0.05),
-                                       key=lambda kv: -kv[1])[:3]),
-                 "model": model.version, "created_at": now}
-                for r, p, s in zip(chunk, primary, scores)], ["article_id"])
+            upsert(
+                conn,
+                article_frames,
+                [
+                    {
+                        "article_id": r.article_id,
+                        "primary_frame": p,
+                        # top 3 only: the full score dict was ~440 bytes a row, the primary frame is what is used
+                        "scores": dict(
+                            sorted(
+                                ((f, round(float(x), 3)) for f, x in zip(model.frames, s) if x >= 0.05),
+                                key=lambda kv: -kv[1],
+                            )[:3]
+                        ),
+                        "model": model.version,
+                        "created_at": now,
+                    }
+                    for r, p, s in zip(chunk, primary, scores)
+                ],
+                ["article_id"],
+            )
     return {"framed": len(rows), "model": model.version, "seconds": round(time.monotonic() - t0, 1)}
 
 

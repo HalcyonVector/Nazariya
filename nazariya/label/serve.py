@@ -65,16 +65,26 @@ class Store:
         item = None
         if nxt:
             p = self.pairs[nxt]
-            item = {"pair_id": nxt, "a": self.docs.get(p["a_id"]), "b": self.docs.get(p["b_id"]),
-                    "suggestion": self.suggestion(nxt)}
-        return {"done": sum(pid in self.labels for pid in self.order), "total": len(self.order),
-                "item": item, "can_undo": bool(self.history), "review": self.review}
+            item = {
+                "pair_id": nxt,
+                "a": self.docs.get(p["a_id"]),
+                "b": self.docs.get(p["b_id"]),
+                "suggestion": self.suggestion(nxt),
+            }
+        return {
+            "done": sum(pid in self.labels for pid in self.order),
+            "total": len(self.order),
+            "item": item,
+            "can_undo": bool(self.history),
+            "review": self.review,
+        }
 
     def label(self, pair_id: str, label: str) -> None:
         with self.lock:
             llm = self.llm.get(pair_id)
             self.labels[pair_id] = {
-                "pair_id": pair_id, "label": label,
+                "pair_id": pair_id,
+                "label": label,
                 "shown_suggestion": self.suggestion(pair_id) is not None,
                 "llm_label": llm["label"] if llm else None,
                 "labelled_at": datetime.now(timezone.utc).isoformat(timespec="seconds"),
@@ -136,7 +146,11 @@ def main() -> None:
     args = ap.parse_args()
     store = Store(Path(args.pairs), review=not args.all)
     missing = sum(1 for d in store.docs.values() if not d["excerpt"])
-    mode = f"review queue of {len(store.order)} ({len(store.blind & set(store.order))} blind)" if store.review else "all pairs, blind"
+    mode = (
+        f"review queue of {len(store.order)} ({len(store.blind & set(store.order))} blind)"
+        if store.review
+        else "all pairs, blind"
+    )
     print(f"{mode}; {len(store.labels)} labelled so far; {missing} articles without text")
     print(f"labels → {store.path}")
     server = ThreadingHTTPServer(("127.0.0.1", args.port), make_handler(store))

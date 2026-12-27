@@ -39,11 +39,17 @@ def window_articles(items: list[dict]) -> list:
         span = conn.execute(select(articles.c.published_at).where(articles.c.id.in_(ids))).scalars().all()
         lo, hi = min(map(as_utc, span)) - timedelta(days=1), max(map(as_utc, span)) + timedelta(days=1)
         return conn.execute(
-            select(articles.c.id, articles.c.outlet_id, articles.c.lang, articles.c.title, articles.c.summary,
-                   articles.c.published_at, article_text.c.text)
+            select(
+                articles.c.id,
+                articles.c.outlet_id,
+                articles.c.lang,
+                articles.c.title,
+                articles.c.summary,
+                articles.c.published_at,
+                article_text.c.text,
+            )
             .outerjoin(article_text, article_text.c.article_id == articles.c.id)
-            .where(articles.c.published_at.between(lo, hi),
-                   articles.c.status.in_(FINISHED) | articles.c.id.in_(ids))
+            .where(articles.c.published_at.between(lo, hi), articles.c.status.in_(FINISHED) | articles.c.id.in_(ids))
         ).all()
 
 
@@ -85,11 +91,16 @@ def score(labels: list[int], index: dict[int, int], items: list[dict], outlets: 
     ev_outlets: dict[int, set] = {}
     for lab, o in zip(labels, outlets):
         ev_outlets.setdefault(lab, set()).add(o)
-    return {"precision": p, "recall": r, "f1": 2 * p * r / (p + r) if p + r else 0.0,
-            "cross_recall": cross_hit / cross_pos if cross_pos else float("nan"),
-            "n_events": len(sizes), "singleton_share": sum(1 for s in sizes.values() if s == 1) / len(sizes),
-            "multi_outlet_events": sum(1 for s in ev_outlets.values() if len(s) >= 3),
-            "largest_event": max(sizes.values())}
+    return {
+        "precision": p,
+        "recall": r,
+        "f1": 2 * p * r / (p + r) if p + r else 0.0,
+        "cross_recall": cross_hit / cross_pos if cross_pos else float("nan"),
+        "n_events": len(sizes),
+        "singleton_share": sum(1 for s in sizes.values() if s == 1) / len(sizes),
+        "multi_outlet_events": sum(1 for s in ev_outlets.values() if len(s) >= 3),
+        "largest_event": max(sizes.values()),
+    }
 
 
 def main() -> None:
@@ -111,10 +122,13 @@ def main() -> None:
         labels, _, _ = assign_online(vecs, times, outlets, tau)
         res = {"tau": tau, **score(labels, index, items, outlets)}
         results.append(res)
-        print(f"τ={tau:.3f}  P={res['precision']:.3f} R={res['recall']:.3f} F1={res['f1']:.3f}  "
-              f"en-hi R={res['cross_recall']:.3f}  events={res['n_events']}  "
-              f"singletons={res['singleton_share']:.0%}  ≥3-outlet={res['multi_outlet_events']}  "
-              f"largest={res['largest_event']}", flush=True)
+        print(
+            f"τ={tau:.3f}  P={res['precision']:.3f} R={res['recall']:.3f} F1={res['f1']:.3f}  "
+            f"en-hi R={res['cross_recall']:.3f}  events={res['n_events']}  "
+            f"singletons={res['singleton_share']:.0%}  ≥3-outlet={res['multi_outlet_events']}  "
+            f"largest={res['largest_event']}",
+            flush=True,
+        )
 
     best = max(results, key=lambda r: r["f1"])
     n_gold = sum(it["source"] == "gold" for it in items)
@@ -136,9 +150,11 @@ def main() -> None:
     ]
     for r in results:
         mark = " **←**" if r is best else (" (current)" if abs(r["tau"] - TAU) < 1e-6 else "")
-        lines.append(f"| {r['tau']:.3f}{mark} | {r['precision']:.3f} | {r['recall']:.3f} | {r['f1']:.3f} | "
-                     f"{r['cross_recall']:.3f} | {r['n_events']} | {r['singleton_share']:.0%} | "
-                     f"{r['multi_outlet_events']} | {r['largest_event']} |")
+        lines.append(
+            f"| {r['tau']:.3f}{mark} | {r['precision']:.3f} | {r['recall']:.3f} | {r['f1']:.3f} | "
+            f"{r['cross_recall']:.3f} | {r['n_events']} | {r['singleton_share']:.0%} | "
+            f"{r['multi_outlet_events']} | {r['largest_event']} |"
+        )
     lines += [
         "",
         f"**Best F1 at τ = {best['tau']:.3f}** (P {best['precision']:.3f}, R {best['recall']:.3f}). "

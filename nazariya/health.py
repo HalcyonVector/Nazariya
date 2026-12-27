@@ -40,13 +40,19 @@ def compute(now: datetime) -> list[dict]:
     since = now - timedelta(days=8)
     with engine.connect() as conn:
         fr = conn.execute(
-            select(fetch_runs.c.outlet_id, fetch_runs.c.run_id, fetch_runs.c.position,
-                   fetch_runs.c.accepted, fetch_runs.c.error, fetch_runs.c.fetched_at)
-            .where(fetch_runs.c.fetched_at >= since)
+            select(
+                fetch_runs.c.outlet_id,
+                fetch_runs.c.run_id,
+                fetch_runs.c.position,
+                fetch_runs.c.accepted,
+                fetch_runs.c.error,
+                fetch_runs.c.fetched_at,
+            ).where(fetch_runs.c.fetched_at >= since)
         ).all()
         arts = conn.execute(
-            select(articles.c.outlet_id, articles.c.discovered_at, articles.c.status, articles.c.extracted_at)
-            .where(articles.c.discovered_at >= since)
+            select(articles.c.outlet_id, articles.c.discovered_at, articles.c.status, articles.c.extracted_at).where(
+                articles.c.discovered_at >= since
+            )
         ).all()
 
     last_ok: dict[str, datetime] = {}
@@ -97,16 +103,30 @@ def compute(now: datetime) -> list[dict]:
         ex = extraction[oid]
         attempts = ex["extracted"] + ex["duplicate"] + ex["headline_only"] + ex["failed"]
         rate = (ex["extracted"] + ex["duplicate"]) / attempts if attempts else None
-        if feeds.get(oid, {}).get("access") == "full" and rate is not None and attempts >= 5 and rate < EXTRACT_MIN_RATE:
+        if (
+            feeds.get(oid, {}).get("access") == "full"
+            and rate is not None
+            and attempts >= 5
+            and rate < EXTRACT_MIN_RATE
+        ):
             flags.append("EXTRACT")
         errors = [f"[{r.position}] {r.error}" for r in latest_rows[oid] if r.error]
-        rows.append({
-            "id": oid, "name": o["name"], "lang": o["lang"], "runner": runner_of(o), "flags": flags,
-            "last_ok_h": None if ok_at is None else round((now - ok_at).total_seconds() / 3600, 1),
-            "source_pos": pos, "new_24h": new_24h[oid], "median_daily": median,
-            "extract_rate": None if rate is None else round(rate, 2), "extract_attempts": attempts,
-            "errors": errors,
-        })
+        rows.append(
+            {
+                "id": oid,
+                "name": o["name"],
+                "lang": o["lang"],
+                "runner": runner_of(o),
+                "flags": flags,
+                "last_ok_h": None if ok_at is None else round((now - ok_at).total_seconds() / 3600, 1),
+                "source_pos": pos,
+                "new_24h": new_24h[oid],
+                "median_daily": median,
+                "extract_rate": None if rate is None else round(rate, 2),
+                "extract_attempts": attempts,
+                "errors": errors,
+            }
+        )
     return rows
 
 
@@ -138,8 +158,11 @@ def render(rows: list[dict], now: datetime) -> str:
 def main() -> None:
     ap = argparse.ArgumentParser()
     ap.add_argument("--fail-on-down", action="store_true", help="exit 1 if ANY cloud outlet is DOWN")
-    ap.add_argument("--max-down-share", type=float,
-                    help="exit 1 only if more than this share of cloud outlets is DOWN (a systemic problem)")
+    ap.add_argument(
+        "--max-down-share",
+        type=float,
+        help="exit 1 only if more than this share of cloud outlets is DOWN (a systemic problem)",
+    )
     args = ap.parse_args()
     now = datetime.now(timezone.utc)
     rows = compute(now)
@@ -153,8 +176,10 @@ def main() -> None:
         sys.exit(1)
     cloud = [r for r in rows if r["runner"] == "cloud"]
     if args.max_down_share is not None and cloud and len(down) / len(cloud) > args.max_down_share:
-        print(f"{len(down)} of {len(cloud)} cloud outlets are DOWN (limit {args.max_down_share:.0%}): {', '.join(down)}",
-              file=sys.stderr)
+        print(
+            f"{len(down)} of {len(cloud)} cloud outlets are DOWN (limit {args.max_down_share:.0%}): {', '.join(down)}",
+            file=sys.stderr,
+        )
         sys.exit(1)
     if down:
         print(f"note: DOWN but within the limit: {', '.join(down)}", file=sys.stderr)

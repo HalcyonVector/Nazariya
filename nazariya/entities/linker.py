@@ -145,7 +145,12 @@ class Linker:
                         if kind == "people" and len(key) < 2:
                             continue
                         self.index[key].add(Entry(qid, False))
-                        if kind != "people" and len(key) == 1 and not key[0].isascii() and len(key[0]) - 1 >= REGIONAL_MIN_STEM:
+                        if (
+                            kind != "people"
+                            and len(key) == 1
+                            and not key[0].isascii()
+                            and len(key[0]) - 1 >= REGIONAL_MIN_STEM
+                        ):
                             self.stems[key[0][:-1]].add(qid)
         self.stem_lengths = sorted({len(k) for k in self.stems}, reverse=True)
 
@@ -175,7 +180,7 @@ class Linker:
                     i += 1
                     continue
                 for n in range(min(MAX_ALIAS_TOKENS, len(toks) - i), 0, -1):
-                    entries = self.index.get(tuple(folded[i:i + n]))
+                    entries = self.index.get(tuple(folded[i : i + n]))
                     if entries:
                         hits.append((entries, in_title, False))
                         i += n
@@ -202,7 +207,9 @@ class Linker:
                 qid = next(iter(cands))
             else:
                 in_article = cands & named
-                qid = next(iter(in_article)) if len(in_article) == 1 else (None if in_article else self._prominent(cands))
+                qid = (
+                    next(iter(in_article)) if len(in_article) == 1 else (None if in_article else self._prominent(cands))
+                )
             if qid is None:
                 continue
             rec = out.setdefault(qid, {"n": 0, "in_title": False})

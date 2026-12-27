@@ -63,7 +63,7 @@ def _logrank(a: tuple[list, list], b: tuple[list, list]) -> float:
             continue
         o_e += da - d * na / n
         v += d * (na / n) * (nb / n) * (n - d) / (n - 1)
-    return float(o_e ** 2 / v) if v > 0 else 0.0
+    return float(o_e**2 / v) if v > 0 else 0.0
 
 
 def half_life(f: Facts) -> dict:
@@ -77,7 +77,9 @@ def half_life(f: Facts) -> dict:
         dur = max(0.0, (e["last_seen"] - e["first_seen"]).total_seconds() / 86400)
         closed = (f.now - e["last_seen"]).total_seconds() / 3600 >= OPEN_HOURS
         st = set(e.get("states") or [])
-        size = "2-4 outlets" if e["n_news_outlets"] < 5 else "5-9 outlets" if e["n_news_outlets"] < 10 else "10+ outlets"
+        size = (
+            "2-4 outlets" if e["n_news_outlets"] < 5 else "5-9 outlets" if e["n_news_outlets"] < 10 else "10+ outlets"
+        )
         keys = {
             "Where": "Northeast" if st & ne else "Other states" if st else "No state named",
             "Broke in": {"en": "English", "hi": "Hindi"}.get(e.get("first_lang") or "", "A regional language"),
@@ -89,8 +91,11 @@ def half_life(f: Facts) -> dict:
             groups[dim][val][1].append(closed)
     n_closed = sum(c for dims in groups["Size"].values() for c in dims[1])
     if n_closed < 50:
-        return {"ready": False, "reason": f"{n_closed} stories have ended so far (no new article for "
-                f"{OPEN_HOURS} hours); half-lives need at least 50"}
+        return {
+            "ready": False,
+            "reason": f"{n_closed} stories have ended so far (no new article for "
+            f"{OPEN_HOURS} hours); half-lives need at least 50",
+        }
     grid = [round(x * 0.25, 2) for x in range(0, 41)]  # 0 to 10 days
     out = {}
     for dim, vals in groups.items():
@@ -98,11 +103,21 @@ def half_life(f: Facts) -> dict:
         for val, (d, c) in sorted(vals.items(), key=lambda kv: -len(kv[1][0])):
             if len(d) < 30:
                 continue
-            rest = ([x for v2, (d2, _) in vals.items() if v2 != val for x in d2],
-                    [x for v2, (_, c2) in vals.items() if v2 != val for x in c2])
+            rest = (
+                [x for v2, (d2, _) in vals.items() if v2 != val for x in d2],
+                [x for v2, (_, c2) in vals.items() if v2 != val for x in c2],
+            )
             curve, med = _km(d, c, grid)
-            series.append({"name": val, "n": len(d), "closed": int(sum(c)), "half_life_days": med,
-                           "curve": curve, "logrank_chi2": round(_logrank((d, c), rest), 2)})
+            series.append(
+                {
+                    "name": val,
+                    "n": len(d),
+                    "closed": int(sum(c)),
+                    "half_life_days": med,
+                    "curve": curve,
+                    "logrank_chi2": round(_logrank((d, c), rest), 2),
+                }
+            )
         if dim == "Frame":
             series = series[:6]
         out[dim] = series
@@ -135,14 +150,31 @@ def attention(f: Facts) -> dict:
     pop_total = sum(s["population"] for s in states)
     rows = []
     for s, e, yy, x in zip(states, exp, y, X):
-        rows.append({
-            "qid": s["qid"], "code": s["code"], "name": s["name"], "tile": s["tile"], "region": s["region"],
-            "population": s["population"], "km_from_delhi": round(km(s)), "events": events[s["qid"]],
-            "pairs": int(yy), "expected": round(float(e), 1), "ratio": round(float(yy / e), 3) if e > 0 else None,
-            "raw_ratio": round((yy / total) / (s["population"] / pop_total), 3),
-            "by_group": {g: c[s["qid"]] for g, c in by_group.items()},
-        })
-    return {"ready": True, "pairs": int(total), "d2": round(float(m.score(X, y)), 3),
-            "coef": {"log_population": round(float(m.coef_[0]), 3), "log_km_from_delhi": round(float(m.coef_[1]), 3),
-                     "intercept": round(float(m.intercept_), 3)},
-            "states": rows}
+        rows.append(
+            {
+                "qid": s["qid"],
+                "code": s["code"],
+                "name": s["name"],
+                "tile": s["tile"],
+                "region": s["region"],
+                "population": s["population"],
+                "km_from_delhi": round(km(s)),
+                "events": events[s["qid"]],
+                "pairs": int(yy),
+                "expected": round(float(e), 1),
+                "ratio": round(float(yy / e), 3) if e > 0 else None,
+                "raw_ratio": round((yy / total) / (s["population"] / pop_total), 3),
+                "by_group": {g: c[s["qid"]] for g, c in by_group.items()},
+            }
+        )
+    return {
+        "ready": True,
+        "pairs": int(total),
+        "d2": round(float(m.score(X, y)), 3),
+        "coef": {
+            "log_population": round(float(m.coef_[0]), 3),
+            "log_km_from_delhi": round(float(m.coef_[1]), 3),
+            "intercept": round(float(m.intercept_), 3),
+        },
+        "states": rows,
+    }
