@@ -4,19 +4,31 @@
 
 shell("In the news");
 const qid = new URLSearchParams(location.search).get("id") || "";
-const TYPE = { person: "Person", party: "Party", state: "State or territory", foreign_person: "Person" };
+const TYPE = {
+  person: "Person",
+  party: "Party",
+  state: "State or territory",
+  foreign_person: "Person",
+};
 
 if (!/^Q\d+$/.test(qid)) {
   $("inside").innerHTML = pendingHTML("No name chosen. Pick one from the front page.");
 } else {
-  Promise.all([getJSON(`data/entities/${qid}.json`), getJSON("data/entities/index.json").catch(() => [])])
+  Promise.all([
+    getJSON(`data/entities/${qid}.json`),
+    getJSON("data/entities/index.json").catch(() => []),
+  ])
     .then(([E, idx]) => render(E, new Set(idx.map((x) => x.qid))))
-    .catch(() => { $("inside").innerHTML = `<div class="pending"><b>Not in this month's files</b>Files are kept for the 80 most-covered people, parties and states. <a href="./#people">See who is in the news</a></div>`; });
+    .catch(() => {
+      $("inside").innerHTML =
+        `<div class="pending"><b>Not in this month's files</b>Files are kept for the 80 most-covered people, parties and states. <a href="./#people">See who is in the news</a></div>`;
+    });
 }
 
 function render(E, known) {
   document.title = `${E.name} · Nazariya`;
-  const week = E.series.slice(-7).reduce((s, d) => s + d.stories, 0), prev = E.series.slice(-14, -7).reduce((s, d) => s + d.stories, 0);
+  const week = E.series.slice(-7).reduce((s, d) => s + d.stories, 0),
+    prev = E.series.slice(-14, -7).reduce((s, d) => s + d.stories, 0);
   $("inside").innerHTML = `
     <div class="story-head">
       <div class="kicker k-green">${esc(TYPE[E.type] || E.type)} &middot; in the news</div>
@@ -34,17 +46,38 @@ function render(E, known) {
       <section><h3 class="sub">Biggest stories</h3><div id="top"></div></section>
     </div>`;
   const firstDay = E.series.findIndex((d) => d.stories > 0);
-  E.series = E.series.slice(Math.max(0, firstDay));  // no empty days before the data began
+  E.series = E.series.slice(Math.max(0, firstDay)); // no empty days before the data began
   const mx = Math.max(1, ...E.series.map((d) => d.stories));
   const step = 732 / Math.max(E.series.length, 1);
-  $("days").innerHTML = E.series.map((d, i) => {
-    const h = (d.stories / mx) * 150, x = 14 + i * step, wk = new Date(d.day).getDay(), recent = i >= E.series.length - 7;
-    return `<rect x="${x}" y="${165 - h}" width="${step * 0.76}" height="${Math.max(h, 1)}" fill="${recent ? PINK : wk === 0 || wk === 6 ? YELLOW : BLUE}" stroke="${INK}" stroke-width="1"><title>${d.day}: ${d.stories} stories</title></rect>` +
-      (i % 7 === 0 ? `<text x="${x + step * 0.38}" y="183" font-size="11" fill="${MUTE}" text-anchor="middle">${new Date(d.day).toLocaleDateString("en-IN", { day: "numeric", month: "short" })}</text>` : "");
-  }).join("");
-  const bar = (r) => `<div class="wrow"><a href="${outletHref(r.id)}">${esc(r.name)}</a><div class="bar"><i style="width:${Math.min(100, 40 * (r.ratio || 0))}%;background:${GC[r.group]}"></i></div><span class="own">${fmtX(r.ratio)}</span></div>`;
+  $("days").innerHTML = E.series
+    .map((d, i) => {
+      const h = (d.stories / mx) * 150,
+        x = 14 + i * step,
+        wk = new Date(d.day).getDay(),
+        recent = i >= E.series.length - 7;
+      return (
+        `<rect x="${x}" y="${165 - h}" width="${step * 0.76}" height="${Math.max(h, 1)}" fill="${recent ? PINK : wk === 0 || wk === 6 ? YELLOW : BLUE}" stroke="${INK}" stroke-width="1"><title>${d.day}: ${d.stories} stories</title></rect>` +
+        (i % 7 === 0
+          ? `<text x="${x + step * 0.38}" y="183" font-size="11" fill="${MUTE}" text-anchor="middle">${new Date(d.day).toLocaleDateString("en-IN", { day: "numeric", month: "short" })}</text>`
+          : "")
+      );
+    })
+    .join("");
+  const bar = (r) =>
+    `<div class="wrow"><a href="${outletHref(r.id)}">${esc(r.name)}</a><div class="bar"><i style="width:${Math.min(100, 40 * (r.ratio || 0))}%;background:${GC[r.group]}"></i></div><span class="own">${fmtX(r.ratio)}</span></div>`;
   $("most").innerHTML = E.most.map(bar).join("") || `<p class="small muted">Not enough data.</p>`;
   $("least").innerHTML = E.least.map(bar).join("") || `<p class="small muted">Not enough data.</p>`;
-  $("with").innerHTML = E.with.map((w) => known.has(w.qid) ? `<a class="chip" href="entity.html?id=${encodeURIComponent(w.qid)}">${esc(w.name)} <small>${w.stories}</small></a>` : `<span class="chip">${esc(w.name)} <small>${w.stories}</small></span>`).join("");
-  $("top").innerHTML = E.top_stories.map((s) => `<div class="srow"><a class="st" href="${storyHref(s.id)}">${esc(s.title)}</a><span class="sm">${s.n_outlets} outlets &middot; ${ago(s.first_seen)}</span></div>`).join("");
+  $("with").innerHTML = E.with
+    .map((w) =>
+      known.has(w.qid)
+        ? `<a class="chip" href="entity.html?id=${encodeURIComponent(w.qid)}">${esc(w.name)} <small>${w.stories}</small></a>`
+        : `<span class="chip">${esc(w.name)} <small>${w.stories}</small></span>`,
+    )
+    .join("");
+  $("top").innerHTML = E.top_stories
+    .map(
+      (s) =>
+        `<div class="srow"><a class="st" href="${storyHref(s.id)}">${esc(s.title)}</a><span class="sm">${s.n_outlets} outlets &middot; ${ago(s.first_seen)}</span></div>`,
+    )
+    .join("");
 }
