@@ -1,0 +1,206 @@
+/* ---- inside pages: sections flow into balanced columns instead of rows ---- */
+.inside {
+  padding: 16px 0 24px;
+}
+.story-head {
+  padding-bottom: 12px;
+}
+h3.sub {
+  margin: 16px 0 8px;
+}
+.dossier {
+  display: block;
+  columns: 2;
+  column-gap: 36px;
+}
+.dossier > section {
+  break-inside: avoid;
+}
+.dossier > .d-edits {
+  column-span: all;
+}
+.d-edits #edits {
+  columns: 2;
+  column-gap: 28px;
+  column-rule: 1px solid var(--hair);
+}
+.d-edits .edit {
+  break-inside: avoid;
+}
+.col-side {
+  padding-top: 28px;
+}
+.cmp,
+.venn {
+  max-width: none;
+}
+.methods {
+  max-width: none;
+}
+.methods section {
+  display: grid;
+  grid-template-columns: 280px minmax(0, 1fr);
+  gap: 0 34px;
+  border-top: 2px solid var(--ink);
+  padding: 12px 0 4px;
+}
+.methods section > * {
+  grid-column: 2;
+  max-width: 84ch;
+}
+.methods section > h3.sub {
+  grid-column: 1;
+  grid-row: 1 / span 20;
+  border: 0;
+  margin: 0;
+  padding: 0;
+}
+@media (max-width: 980px) {
+  .dossier,
+  .d-edits #edits {
+    columns: 1;
+  }
+  .methods section {
+    display: block;
+  }
+  .methods section > h3.sub {
+    margin-bottom: 8px;
+  }
+}
+
+/* atlas: the map takes the full column, the chosen state's card sits under it */
+.atlasgrid {
+  grid-template-columns: 1fr;
+  gap: 20px;
+}
+.atlasgrid .tile {
+  aspect-ratio: 1.3;
+  padding: 4px 5px;
+}
+#detail.file {
+  display: grid;
+  grid-template-columns: 1.1fr 1.2fr 1.2fr;
+  gap: 18px;
+  transform: rotate(-0.4deg);
+  padding: 14px 16px;
+}
+#detail .kv {
+  margin: 0;
+  align-content: start;
+  gap: 8px 12px;
+}
+#detail .kv b {
+  font-size: 21px;
+}
+#detail .big {
+  font-size: 46px;
+  margin-top: 6px;
+}
+#detail h5 {
+  margin-top: 0;
+}
+.nameplate {
+  padding-bottom: 0.1em;
+}
+.trow {
+  grid-template-columns: 158px repeat(4, minmax(0, 1fr));
+}
+.tpage b {
+  font-size: 21px;
+}
+.teaser .hed em {
+  text-decoration: none;
+  background: linear-gradient(transparent 60%, var(--yellow) 60%);
+}
+.trow + .trow .teaser .hed em {
+  background: linear-gradient(transparent 62%, rgba(255, 72, 176, 0.45) 62%);
+}
+.colophon.compact p {
+  max-width: none;
+}
+@media (max-width: 980px) {
+  .trow {
+    grid-template-columns: 1fr 1fr;
+  }
+}
+@media (max-width: 600px) {
+  .trow,
+  #detail.file {
+    grid-template-columns: 1fr;
+  }
+  .atlasgrid .tile {
+    aspect-ratio: 1;
+    padding: 2px;
+  }
+}
+
+/* breakout: the model's record is a strip under the list, not a short card beside a long one */
+.breakgrid {
+  grid-template-columns: 1fr;
+  gap: 18px;
+}
+#watch {
+  columns: 3;
+}
+.s-break .item .score {
+  white-space: normal;
+  max-width: 84px;
+  text-align: right;
+}
+#scorecard.file {
+  display: grid;
+  grid-template-columns: 1fr 1.3fr 1.2fr;
+  gap: 28px;
+  transform: rotate(-0.2deg);
+  margin-bottom: 8px;
+}
+#scorecard .kv {
+  margin: 0;
+  align-content: start;
+}
+#scorecard h5 {
+  margin-top: 0;
+}
+@media (max-width: 980px) {
+  #watch {
+    columns: 2;
+  }
+}
+@media (max-width: 600px) {
+  #watch {
+    columns: 1;
+  }
+  #scorecard.file {
+    grid-template-columns: 1fr;
+    gap: 12px;
+  }
+}
+
+/* story files: cards stack beside a short timeline, and sit in a row under a long one */
+.col-side .file + .file {
+  margin-top: 28px;
+}
+.inside-grid.wide {
+  display: block;
+}
+.wide .tl {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 12px;
+}
+.wide .col-side {
+  display: grid;
+  grid-template-columns: 1fr 1.4fr;
+  gap: 28px;
+  align-items: stretch;
+  padding-top: 24px;
+}
+.wide .col-side .file + .file {
+  margin-top: 0;
+}
+@media (max-width: 760px) {
+  .wide .tl,
+  .wide .col-side {
+    grid-template-columns: 1fr;
+  }
+}
