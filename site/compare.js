@@ -70,7 +70,7 @@ function render(A, B, story) {
           .slice(0, 15)
           .map((k) => {
             const r = cov.get(k);
-            return `<div class="srow">${story[k] ? `<a class="st" href="${storyHref(k)}">${esc(title(k, r))}</a>` : `<span class="st">${esc(title(k, r))}</span>`}<span class="sm">${size(k)} outlets ran it</span></div>`;
+            return `<div class="srow">${story[k] ? `<a class="st" href="${storyHref(k)}">${esc(title(k, r))}</a>` : `<span class="st">${esc(title(k, r))}</span>`}<span class="sm">${outlets(size(k))} ran it</span></div>`;
           })
           .join("")
       : `<p class="small muted">${emptyMsg}</p>`;

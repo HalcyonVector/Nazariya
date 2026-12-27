@@ -133,7 +133,7 @@ function leadLag() {
     L.rank
       .map(
         (r) => `
-    <div class="rrow" title="${r.n} stories; 95% interval ${pct(r.lo)} to ${pct(r.hi)}"><a href="${outletHref(r.id)}">${esc(r.name)}</a>
+    <div class="rrow" title="${stories(r.n)}; 95% interval ${pct(r.lo)} to ${pct(r.hi)}"><a href="${outletHref(r.id)}">${esc(r.name)}</a>
       <div class="track"><div class="ci" style="left:${100 * r.lo}%;width:${100 * (r.hi - r.lo)}%;background:${GC[r.group]}"></div><div class="pt" style="left:calc(${100 * r.score}% - 3px)"></div></div>
       <span>${pct(r.score)}</span></div>`,
       )

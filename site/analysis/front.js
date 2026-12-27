@@ -149,7 +149,7 @@ function under() {
   if (!s.ready) return pending(el, s);
   if (!s.under_covered.length)
     return pending(el, null, "No event this week fell far below its predicted coverage.");
-  hed("hed-lead", `${s.under_covered.length} stories the newsrooms <em>let go</em>`);
+  hed("hed-lead", `${stories(s.under_covered.length)} the newsrooms <em>let go</em>`);
   el.innerHTML = s.under_covered
     .map(
       (e) => `

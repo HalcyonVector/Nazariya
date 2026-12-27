@@ -68,6 +68,7 @@
   border-top: 0;
 }
 .titem .t {
+  overflow-wrap: anywhere;
   font-family: var(--display);
   font-weight: 600;
   font-size: 16px;

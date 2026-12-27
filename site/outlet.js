@@ -94,7 +94,7 @@ function render(D, all) {
   D.clock.forEach((n, h) => {
     const bh = (n / mxh) * 160,
       x = 20 + h * 20.5;
-    c += `<rect x="${x}" y="${180 - bh}" width="16" height="${bh}" fill="${h >= 22 || h < 6 ? BLUE : col}" stroke="${INK}" stroke-width="1.2"><title>${h}:00 IST: ${n} stories</title></rect>`;
+    c += `<rect x="${x}" y="${180 - bh}" width="16" height="${bh}" fill="${h >= 22 || h < 6 ? BLUE : col}" stroke="${INK}" stroke-width="1.2"><title>${h}:00 IST: ${stories(n)}</title></rect>`;
     if (h % 3 === 0)
       c += `<text x="${x + 8}" y="198" font-size="11" fill="${MUTE}" text-anchor="middle">${h}h</text>`;
   });
@@ -124,11 +124,16 @@ function render(D, all) {
     `<div class="srow">${r.page !== false ? `<a class="st" href="${storyHref(r.id)}">${esc(r.title)}</a>` : `<span class="st">${esc(r.title)}</span>`}<span class="sm">${extra}</span></div>`;
   $("skipped").innerHTML = D.skipped.length
     ? D.skipped
-        .map((r) => evrow(r, `${pct(r.p)} likely &middot; ${r.n_outlets} others ran it`))
+        .map((r) =>
+          evrow(
+            r,
+            `${pct(r.p)} likely &middot; ${r.n_outlets} other${r.n_outlets === 1 ? "" : "s"} ran it`,
+          ),
+        )
         .join("")
     : `<p class="small muted">Nothing it was likely to cover went missing this week.</p>`;
   $("broke").innerHTML = D.broke.length
-    ? D.broke.map((r) => evrow(r, `${r.n_outlets} outlets followed`)).join("")
+    ? D.broke.map((r) => evrow(r, `${outlets(r.n_outlets)} followed`)).join("")
     : `<p class="small muted">No story it broke reached three outlets yet.</p>`;
   const crow = (r) =>
     `<div class="nb"><a href="${outletHref(r.id)}">${esc(r.name)}</a><span>${r.n} ${r.n === 1 ? "story" : "stories"}</span></div>`;

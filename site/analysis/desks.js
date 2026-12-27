@@ -66,7 +66,7 @@ function clock() {
         .map((n, i) => {
           const t = mx ? n / mx : 0,
             night = i >= 22 || i < 6;
-          return `<td title="${esc(o.name)}, ${i}:00 IST: ${n} stories" style="background:${night ? `rgba(0,120,191,${0.08 + 0.9 * t})` : `rgba(255,72,176,${0.06 + 0.9 * t})`}"></td>`;
+          return `<td title="${esc(o.name)}, ${i}:00 IST: ${stories(n)}" style="background:${night ? `rgba(0,120,191,${0.08 + 0.9 * t})` : `rgba(255,72,176,${0.06 + 0.9 * t})`}"></td>`;
         })
         .join("") +
       `<td class="nv">${pct(o.night)}</td></tr>`;

@@ -38,7 +38,7 @@ function copying() {
         (e) => `
     <div class="crow"><a href="${outletHref(e.source)}"><i class="dot" style="background:${gcol(e.source)}"></i>${esc(nm(e.source))}</a><span class="arrow">&rarr;</span>
       <a href="${outletHref(e.target)}"><i class="dot" style="background:${gcol(e.target)}"></i>${esc(nm(e.target))}</a>
-      <span class="n">${e.n} stories${e.share_of_target != null ? `, ${pct(e.share_of_target, 1)}` : ""}</span></div>`,
+      <span class="n">${stories(e.n)}${e.share_of_target != null ? `, ${pct(e.share_of_target, 1)}` : ""}</span></div>`,
       )
       .join("") +
     `<p class="small muted">Read: the outlet on the right ran text first published by the one on the left. The percentage is the share of the right-hand outlet's articles.</p>`;
@@ -121,7 +121,7 @@ function allStories() {
                 (
                   r,
                 ) => `<a class="srow" href="${storyHref(r.id)}"><span class="st">${esc(r.title)}</span>
-        <span class="sm">${r.n_outlets} outlets${r.langs.hi && r.langs.en ? " &middot; both languages" : ""} &middot; ${ago(r.first_seen)}</span></a>`,
+        <span class="sm">${outlets(r.n_outlets)}${r.langs.hi && r.langs.en ? " &middot; both languages" : ""} &middot; ${ago(r.first_seen)}</span></a>`,
               )
               .join("")
           : `<p class="muted">No story matches "${esc(q)}".</p>`;

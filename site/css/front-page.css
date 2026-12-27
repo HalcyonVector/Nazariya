@@ -99,6 +99,7 @@
   border-bottom: 1px dashed var(--hair);
 }
 .item .t {
+  overflow-wrap: anywhere;
   font-family: var(--display);
   font-weight: 600;
   font-size: 19px;

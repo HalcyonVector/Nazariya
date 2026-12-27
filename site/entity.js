@@ -56,7 +56,7 @@ function render(E, known) {
         wk = new Date(d.day).getDay(),
         recent = i >= E.series.length - 7;
       return (
-        `<rect x="${x}" y="${165 - h}" width="${step * 0.76}" height="${Math.max(h, 1)}" fill="${recent ? PINK : wk === 0 || wk === 6 ? YELLOW : BLUE}" stroke="${INK}" stroke-width="1"><title>${d.day}: ${d.stories} stories</title></rect>` +
+        `<rect x="${x}" y="${165 - h}" width="${step * 0.76}" height="${Math.max(h, 1)}" fill="${recent ? PINK : wk === 0 || wk === 6 ? YELLOW : BLUE}" stroke="${INK}" stroke-width="1"><title>${d.day}: ${stories(d.stories)}</title></rect>` +
         (i % 7 === 0
           ? `<text x="${x + step * 0.38}" y="183" font-size="11" fill="${MUTE}" text-anchor="middle">${new Date(d.day).toLocaleDateString("en-IN", { day: "numeric", month: "short" })}</text>`
           : "")
@@ -77,7 +77,7 @@ function render(E, known) {
   $("top").innerHTML = E.top_stories
     .map(
       (s) =>
-        `<div class="srow"><a class="st" href="${storyHref(s.id)}">${esc(s.title)}</a><span class="sm">${s.n_outlets} outlets &middot; ${ago(s.first_seen)}</span></div>`,
+        `<div class="srow"><a class="st" href="${storyHref(s.id)}">${esc(s.title)}</a><span class="sm">${outlets(s.n_outlets)} &middot; ${ago(s.first_seen)}</span></div>`,
     )
     .join("");
 }

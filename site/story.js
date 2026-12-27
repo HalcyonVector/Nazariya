@@ -2,6 +2,8 @@
 // One story: who broke it, who followed and when, each outlet's headline (linked), headline edits,
 // agency copy, and the outlets the selection model expected that stayed silent.
 
+const INDIC = /[\u0900-\u0dff]/; // Devanagari to Sinhala
+
 shell("Story file");
 const id = new URLSearchParams(location.search).get("id") || "";
 
@@ -55,7 +57,7 @@ function render(S) {
   $("inside").innerHTML = `
     <div class="story-head">
       <div class="kicker k-pink">Story file &middot; broke in ${esc(S.broke_in)}${S.broke_as ? ` as ${esc(S.broke_as)}` : ""}</div>
-      <h2 class="hed big-hed">${esc(S.title)}</h2>
+      <h2 class="hed big-hed${INDIC.test(S.title) ? " indic" : ""}">${esc(S.title)}</h2>
       <p class="dek">First reported ${when(S.first_seen)} IST. Covered by ${langs} outlet${S.n_outlets > 1 ? "s" : ""}${S.states.length ? `; naming ${S.states.slice(0, 3).map(esc).join(", ")}${S.states.length > 3 ? ` and ${S.states.length - 3} more states` : ""}` : ""}.</p>
       <div class="statline left">${facts.map(([k, v]) => `<span><b>${esc(v)}</b>${esc(k)}</span>`).join("")}</div>
     </div>

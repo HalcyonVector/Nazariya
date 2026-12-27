@@ -23,6 +23,8 @@ const esc = (s) =>
     (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c],
   );
 const pct = (x, d = 0) => (100 * x).toFixed(d) + "%";
+const stories = (n) => `${n} ${n === 1 ? "story" : "stories"}`;
+const outlets = (n) => `${n} outlet${n === 1 ? "" : "s"}`;
 const fmtX = (r) => (r == null ? "n/a" : r < 1 ? r.toFixed(2) + "x" : r.toFixed(1) + "x");
 const hours = (d) =>
   d == null ? "not yet" : d * 24 < 48 ? Math.round(d * 24) + " h" : d.toFixed(1) + " days";

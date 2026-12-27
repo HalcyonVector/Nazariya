@@ -55,7 +55,7 @@ function bridges() {
         (
           f,
         ) => `<div class="flow"><span class="lang">${esc(f.from)}</span><span class="arr">&rarr;</span><span class="lang">${esc(f.to)}</span>
-      <b>${pct(f.share)}</b><small>${f.crossed} of ${f.stories} stories${f.median_hours != null ? `, median ${f.median_hours} h` : ""}</small></div>`,
+      <b>${pct(f.share)}</b><small>${f.crossed} of ${stories(f.stories)}${f.median_hours != null ? `, median ${f.median_hours} h` : ""}</small></div>`,
       )
       .join("") +
     (B.bridges.length
@@ -64,7 +64,7 @@ function bridges() {
           .slice(0, 8)
           .map(
             (b) =>
-              `<div class="nb"><a href="${outletHref(b.id)}"><i class="dot" style="background:${GC[b.group]}"></i>${esc(b.name)}</a><span>${b.carried} stories, median ${b.median_hours} h</span></div>`,
+              `<div class="nb"><a href="${outletHref(b.id)}"><i class="dot" style="background:${GC[b.group]}"></i>${esc(b.name)}</a><span>${stories(b.carried)}, median ${b.median_hours} h</span></div>`,
           )
           .join("")
       : "");
